@@ -1,7 +1,7 @@
 # Better Status Bars
 
 Status bars for hitpoints, prayer, run energy and special attack that you can put anywhere,
-in 50 themes. The prayer bar shows how long your prayer will last, and hovering food or a
+in 50 themes. The prayer bar can show how long your prayer will last, and hovering food or a
 potion shows what it would do before you use it.
 
 ![Hitpoints, prayer, run energy and special attack bars in nine of the themes](docs/bars.png)
@@ -11,7 +11,8 @@ icon beside the number.
 
 ## Positioning the bars
 
-The bars start stacked together on the screen. To put them where you want:
+Hitpoints and prayer are on from the start; turn on **Show** in the **Run energy** and **Special attack**
+sections for the other two. The bars start stacked together on the screen. To put them where you want:
 
 1. Hold **Alt**. Every bar that is turned on shows up, even one that is hidden right now.
 2. Still holding **Alt**, drag a bar with the left mouse button to its new place.
@@ -48,6 +49,8 @@ for a single one. Fill, frame, shape, font and colours can each be changed on to
 
 ## Prayer time left
 
+Off by default: turn on **Show time left** in the **Prayer** section.
+
 The time counts your active prayers, the prayer bonus of your gear and how far you are into
 the current prayer point. The game does not show that last part, so the time starts as an
 estimate, marked with `~`, and is accurate to about a second once the next point drains. Prayer lost to
@@ -58,7 +61,7 @@ monsters or other players cannot be predicted.
 ![The bars before and while hovering a shark and a prayer potion](docs/preview.png)
 
 Hover an item in your inventory. The bars mark what you would gain or
-lose, and the prayer time shows what it would become. Food that
+lose, and the prayer time, if you show it, what it would become. Food that
 heals a second time later shows that part separately. The bars hide while the bank is open; turn
 off **Hide while banking** to use the preview there too.
 
@@ -66,7 +69,7 @@ off **Hide while banking** to use the preview there too.
 
 - Show the bars only in combat, and pick how long they stay afterwards.
 - Show a bar always, or only when it is not full, in use or low.
-- A warning glow when a bar, or the prayer time, runs low.
+- A warning glow when a bar, or the prayer time, runs low (off by default).
 - Colours for poison, venom, disease and stamina.
 - Progress to the next hitpoint or special attack regeneration.
 - Your own active prayers above your character (off by default). Only you see them.

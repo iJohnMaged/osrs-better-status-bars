@@ -31,7 +31,7 @@ public interface BarwrightConfig extends Config
 	@ConfigItem(
 		keyName = "combatOnly",
 		name = "Only show in combat",
-		description = "Hide the bars unless you are fighting. Each bar's own 'Show when' still applies. Hold Alt to see them all.",
+		description = "Hide the bars unless you are fighting. Each bar's own 'Visible' setting still applies. Hold Alt to see them all.",
 		position = -2
 	)
 	default boolean combatOnly()
@@ -285,7 +285,7 @@ public interface BarwrightConfig extends Config
 	)
 	default boolean warningEnabled()
 	{
-		return true;
+		return false;
 	}
 
 	@ConfigItem(
@@ -476,7 +476,7 @@ public interface BarwrightConfig extends Config
 	)
 	default TextMode hpText()
 	{
-		return TextMode.CURRENT_AND_MAX;
+		return TextMode.CURRENT;
 	}
 
 	@ConfigItem(
@@ -659,7 +659,7 @@ public interface BarwrightConfig extends Config
 	)
 	default TextMode prayerText()
 	{
-		return TextMode.CURRENT_AND_MAX;
+		return TextMode.CURRENT;
 	}
 
 	@ConfigItem(
@@ -734,7 +734,7 @@ public interface BarwrightConfig extends Config
 	)
 	default boolean timeShow()
 	{
-		return true;
+		return false;
 	}
 
 	@ConfigItem(
@@ -804,7 +804,7 @@ public interface BarwrightConfig extends Config
 	)
 	default boolean runShow()
 	{
-		return true;
+		return false;
 	}
 
 	@ConfigItem(
@@ -880,7 +880,7 @@ public interface BarwrightConfig extends Config
 	)
 	default TextMode runText()
 	{
-		return TextMode.PERCENT;
+		return TextMode.CURRENT;
 	}
 
 	@ConfigItem(
@@ -975,7 +975,7 @@ public interface BarwrightConfig extends Config
 	)
 	default boolean specShow()
 	{
-		return true;
+		return false;
 	}
 
 	@ConfigItem(
@@ -1051,7 +1051,7 @@ public interface BarwrightConfig extends Config
 	)
 	default TextMode specText()
 	{
-		return TextMode.PERCENT;
+		return TextMode.CURRENT;
 	}
 
 	@ConfigItem(

@@ -56,6 +56,21 @@ public class ConfigAccessTest
 	}
 
 	@Test
+	public void startsWithJustHitpointsAndPrayerAndPlainNumbers()
+	{
+		assertTrue(config.hpShow());
+		assertTrue(config.prayerShow());
+		assertFalse(config.runShow());
+		assertFalse(config.specShow());
+		assertEquals(TextMode.CURRENT, config.hpText());
+		assertEquals(TextMode.CURRENT, config.prayerText());
+		assertEquals(TextMode.CURRENT, config.runText());
+		assertEquals(TextMode.CURRENT, config.specText());
+		assertFalse(config.timeShow());
+		assertFalse(config.warningEnabled());
+	}
+
+	@Test
 	public void itemsAreConsistent() throws Exception
 	{
 		Set<String> keys = new HashSet<>();

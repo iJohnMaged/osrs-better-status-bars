@@ -1,6 +1,7 @@
 package com.barwright.ui;
 
 import com.barwright.BarwrightConfig;
+import com.barwright.options.TextMode;
 import com.barwright.theme.BarStyle;
 import com.barwright.theme.CornerShape;
 import com.barwright.theme.FillStyle;
@@ -33,10 +34,19 @@ final class Fixtures
 	{
 	}
 
-	/** All defaults; stub single settings on it. */
+	/** The defaults, but with every bar, the widest numbers, prayer time and the warning on. Stub single settings on it. */
 	static BarwrightConfig config()
 	{
-		return Mockito.mock(BarwrightConfig.class, Mockito.CALLS_REAL_METHODS);
+		BarwrightConfig config = Mockito.mock(BarwrightConfig.class, Mockito.CALLS_REAL_METHODS);
+		Mockito.when(config.runShow()).thenReturn(true);
+		Mockito.when(config.specShow()).thenReturn(true);
+		Mockito.when(config.hpText()).thenReturn(TextMode.CURRENT_AND_MAX);
+		Mockito.when(config.prayerText()).thenReturn(TextMode.CURRENT_AND_MAX);
+		Mockito.when(config.runText()).thenReturn(TextMode.PERCENT);
+		Mockito.when(config.specText()).thenReturn(TextMode.PERCENT);
+		Mockito.when(config.timeShow()).thenReturn(true);
+		Mockito.when(config.warningEnabled()).thenReturn(true);
+		return config;
 	}
 
 	static Appearance appearance(BarwrightConfig config)
