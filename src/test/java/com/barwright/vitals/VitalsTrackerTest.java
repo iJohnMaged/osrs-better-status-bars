@@ -13,12 +13,15 @@ import net.runelite.api.Hitsplat;
 import net.runelite.api.HitsplatID;
 import net.runelite.api.Item;
 import net.runelite.api.ItemContainer;
+import net.runelite.api.NPC;
+import net.runelite.api.NPCComposition;
 import net.runelite.api.Player;
 import net.runelite.api.Prayer;
 import net.runelite.api.Skill;
 import net.runelite.api.events.GameStateChanged;
 import net.runelite.api.events.GameTick;
 import net.runelite.api.events.HitsplatApplied;
+import net.runelite.api.events.InteractingChanged;
 import net.runelite.api.events.ItemContainerChanged;
 import net.runelite.api.events.VarbitChanged;
 import net.runelite.api.gameval.InventoryID;
@@ -209,6 +212,40 @@ public class VitalsTrackerTest
 		assertTrue("our own miss counts", tracker.foughtWithin(1));
 		login();
 		assertFalse("forgotten on login", tracker.foughtWithin(300));
+	}
+
+	private static NPC npc(String... actions)
+	{
+		NPCComposition composition = mock(NPCComposition.class);
+		when(composition.getActions()).thenReturn(actions);
+		NPC npc = mock(NPC.class);
+		when(npc.getTransformedComposition()).thenReturn(composition);
+		return npc;
+	}
+
+	@Test
+	public void combatStartsWithTheAttackAndLastsWhileTargeting()
+	{
+		Player me = mock(Player.class);
+		NPC goblin = npc(null, "Attack", null);
+		when(game.client.getLocalPlayer()).thenReturn(me);
+		tracker.onInteractingChanged(new InteractingChanged(mock(Player.class), goblin));
+		tracker.onInteractingChanged(new InteractingChanged(me, npc("Talk-to", null)));
+		tracker.onInteractingChanged(new InteractingChanged(me, mock(NPC.class)));
+		tracker.onInteractingChanged(new InteractingChanged(me, mock(Player.class)));
+		tracker.onInteractingChanged(new InteractingChanged(me, null));
+		assertFalse(tracker.foughtWithin(300));
+
+		tracker.onInteractingChanged(new InteractingChanged(me, goblin));
+		assertTrue("before any hit or tick", tracker.foughtWithin(1));
+
+		when(me.getInteracting()).thenReturn(goblin);
+		ticks(20);
+		now += 500_000_000L;
+		assertTrue("no blinking between hits", tracker.foughtWithin(1));
+		when(me.getInteracting()).thenReturn(null);
+		ticks(2);
+		assertFalse(tracker.foughtWithin(1));
 	}
 
 	@Test

@@ -1,6 +1,7 @@
 package com.barwright.vitals;
 
 import com.google.common.collect.ImmutableSet;
+import java.util.Arrays;
 import java.util.Collections;
 import java.util.List;
 import java.util.Set;
@@ -8,16 +9,21 @@ import java.util.concurrent.TimeUnit;
 import java.util.function.LongSupplier;
 import javax.inject.Inject;
 import javax.inject.Singleton;
+import net.runelite.api.Actor;
 import net.runelite.api.Client;
 import net.runelite.api.GameState;
 import net.runelite.api.HitsplatID;
 import net.runelite.api.Item;
 import net.runelite.api.ItemContainer;
+import net.runelite.api.NPC;
+import net.runelite.api.NPCComposition;
+import net.runelite.api.Player;
 import net.runelite.api.Prayer;
 import net.runelite.api.Skill;
 import net.runelite.api.events.GameStateChanged;
 import net.runelite.api.events.GameTick;
 import net.runelite.api.events.HitsplatApplied;
+import net.runelite.api.events.InteractingChanged;
 import net.runelite.api.events.ItemContainerChanged;
 import net.runelite.api.events.VarbitChanged;
 import net.runelite.api.gameval.InventoryID;
@@ -110,7 +116,7 @@ public class VitalsTracker
 	private int lastSpecial = -1;
 	private int ticksSinceHurt = HURT_TICKS;
 	private boolean fought;
-	private long lastHitNanos;
+	private long lastCombatNanos;
 	private long tickNanos;
 
 	@Inject
@@ -238,10 +244,10 @@ public class VitalsTracker
 		return clock.timeAt(points, drainEffect, nanoTime.getAsLong());
 	}
 
-	/** Whether the player dealt or took a hit, blocked ones included, in the last seconds. */
+	/** Whether the player had a monster targeted, or dealt or took a hit, blocked ones included, in the last seconds. */
 	public boolean foughtWithin(int seconds)
 	{
-		return fought && nanoTime.getAsLong() - lastHitNanos < TimeUnit.SECONDS.toNanos(seconds);
+		return fought && nanoTime.getAsLong() - lastCombatNanos < TimeUnit.SECONDS.toNanos(seconds);
 	}
 
 	/** Prayers that are on, in prayer book order. Never null; unmodifiable. */
@@ -303,6 +309,33 @@ public class VitalsTracker
 		}
 	}
 
+	/** Comes as soon as an attack is under way, well before its first hit. */
+	@Subscribe
+	public void onInteractingChanged(InteractingChanged event)
+	{
+		if (event.getSource() == client.getLocalPlayer() && isAttackable(event.getTarget()))
+		{
+			inCombat();
+		}
+	}
+
+	/** Players are left out: following or trading one looks the same as attacking. */
+	private static boolean isAttackable(Actor target)
+	{
+		if (!(target instanceof NPC))
+		{
+			return false;
+		}
+		NPCComposition npc = ((NPC) target).getTransformedComposition();
+		return npc != null && npc.getActions() != null && Arrays.asList(npc.getActions()).contains("Attack");
+	}
+
+	private void inCombat()
+	{
+		fought = true;
+		lastCombatNanos = nanoTime.getAsLong();
+	}
+
 	@Subscribe
 	public void onHitsplatApplied(HitsplatApplied event)
 	{
@@ -313,8 +346,7 @@ public class VitalsTracker
 		if (!harmless && hitsplat != HitsplatID.POISON && hitsplat != HitsplatID.VENOM
 			&& (onPlayer || event.getHitsplat().isMine()))
 		{
-			fought = true;
-			lastHitNanos = nanoTime.getAsLong();
+			inCombat();
 		}
 		if (onPlayer && !harmless && event.getHitsplat().getAmount() > 0)
 		{
@@ -327,6 +359,12 @@ public class VitalsTracker
 	public void onGameTick(GameTick event)
 	{
 		tickNanos = nanoTime.getAsLong();
+		Player player = client.getLocalPlayer();
+		if (player != null && isAttackable(player.getInteracting()))
+		{
+			// Slow weapons can leave longer between hits than the bars stay up
+			inCombat();
+		}
 		tickPrayer();
 		tickHitpoints();
 		tickSpecial();

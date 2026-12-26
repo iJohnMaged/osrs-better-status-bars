@@ -43,7 +43,7 @@ public interface BarwrightConfig extends Config
 	@ConfigItem(
 		keyName = "combatTimeout",
 		name = "Hide after combat",
-		description = "How long the bars stay after the last hit you deal or take. Below about 5 seconds they can blink between slow attacks.",
+		description = "How long the bars stay once you stop attacking and the last hit has landed.",
 		position = -1
 	)
 	default int combatTimeout()
