@@ -30,6 +30,9 @@ public class BarPainter
 	/** A gain colour closer than this to the empty part cannot be seen on it. */
 	private static final double TOO_ALIKE = 1.8;
 
+	/** Length of the waste mark on a square end. Small, as a long one covers the fill and the bar looks emptier. */
+	private static final int WASTE_LENGTH = 4;
+
 	private BarStyle style;
 	private BarDirection direction;
 	private int width;
@@ -51,6 +54,8 @@ public class BarPainter
 	private Color gainTint;
 	private Shape outer;
 	private Shape inner;
+	/** Share of the bar the waste mark takes. */
+	private double wasteShare;
 	/** Where the fill goes, on screen. */
 	private Rectangle area;
 	/** From the fill's space to the screen. */
@@ -107,7 +112,6 @@ public class BarPainter
 
 		g.drawImage(under, 0, 0, null);
 
-		int length = length();
 		double value = model.getValue();
 		slice(g, full, 0, value);
 		if (style.isAnimated() && style.getFill().motion() != Motion.NONE && value > 0)
@@ -117,14 +121,14 @@ public class BarPainter
 
 		Shape clip = g.getClip();
 		boolean overlays = model.getPreview() != value || model.getPreviewDelayed() > model.getPreview()
-			|| model.getWasted() > 0;
+			|| model.isWasted();
 		if (overlays)
 		{
 			g.clip(inner);
 			paintPreview(g, model, value);
-			if (model.getWasted() > 0)
+			if (model.isWasted())
 			{
-				double from = Math.max(0, 1 - Math.max(model.getWasted(), 2.0 / Math.max(1, length)));
+				double from = 1 - wasteShare;
 				band(g, model.getWasteColor(), from, 1);
 				edge(g, EDGE, from);
 			}
@@ -530,6 +534,30 @@ public class BarPainter
 		}
 		underG.dispose();
 		frameG.dispose();
+		wasteShare = wasteShare();
+	}
+
+	/** Ends that are pointed, notched or partly under the frame need a longer mark for the same amount of colour. */
+	private double wasteShare()
+	{
+		int length = length();
+		int across = across();
+		int most = length / (centred() ? 16 : 8);
+		int mark = 0;
+		int covered = 0;
+		while (mark < most && covered < WASTE_LENGTH * across)
+		{
+			boolean atStart = direction == BarDirection.LEFT || direction == BarDirection.UP || direction == BarDirection.VERTICAL_CENTRE;
+			int at = atStart ? mark : length - 1 - mark;
+			for (int i = 0; i < across; i++)
+			{
+				int x = area.x + (direction.isHorizontal() ? at : i);
+				int y = area.y + (direction.isHorizontal() ? i : at);
+				covered += inner.contains(x + 0.5, y + 0.5) && frame.getRGB(x, y) >>> 24 < 128 ? 1 : 0;
+			}
+			mark++;
+		}
+		return (centred() ? 2.0 : 1.0) * Math.max(1, mark) / Math.max(1, length);
 	}
 
 	/** The transform from "fills towards positive x" to the screen. */

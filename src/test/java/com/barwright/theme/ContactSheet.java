@@ -90,7 +90,7 @@ public class ContactSheet
 	{
 		BarModel[] models = {
 			model(0.65).regen(1).build(),
-			model(0.4).preview(0.6).previewDelayed(0.8).wasted(0.1).build(),
+			model(0.4).preview(0.6).previewDelayed(0.8).wasted(true).build(),
 			model(0.65).preview(0.4).previewDelayed(0.4).build(),
 			model(0.2).warning(1).build()};
 		for (int i = 0; i < models.length; i++)

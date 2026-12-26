@@ -373,7 +373,7 @@ public interface BarwrightConfig extends Config
 	@ConfigItem(
 		keyName = "wasteEnabled",
 		name = "Show waste",
-		description = "Mark the part of the item that would go over the cap.",
+		description = "Mark the full end of the bar when part of the item would be wasted.",
 		position = 26,
 		section = previewSection
 	)
@@ -386,7 +386,7 @@ public interface BarwrightConfig extends Config
 	@ConfigItem(
 		keyName = "wasteColor",
 		name = "Waste colour",
-		description = "Colour of the wasted part.",
+		description = "Colour of the waste mark.",
 		position = 27,
 		section = previewSection
 	)

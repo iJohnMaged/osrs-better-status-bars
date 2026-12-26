@@ -14,8 +14,8 @@ public class BarModel
 	double preview;
 	/** End of the delayed part of the preview; at least preview, equal for none. */
 	double previewDelayed;
-	/** Share of the bar's length wasted past the cap, 0 for none; drawn as a band at the full end. */
-	double wasted;
+	/** Some of the item would go over the cap; drawn as a small cap at the full end. */
+	boolean wasted;
 	/** 0..1 progress line to the next regeneration, or -1 for none. */
 	double regen;
 	Color gainColor;

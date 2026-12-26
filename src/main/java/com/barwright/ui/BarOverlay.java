@@ -142,7 +142,7 @@ public class BarOverlay extends Overlay
 		double shown = smoother.next(clamp(vital.getFraction()), now, look.smoothing);
 		double after = shown;
 		double delayed = shown;
-		double wasted = 0;
+		boolean wasted = false;
 		if (preview != null)
 		{
 			if (preview.getAfter() != vital.getCurrent())
@@ -151,10 +151,7 @@ public class BarOverlay extends Overlay
 			}
 			delayed = preview.getAfterDelayed() == preview.getAfter() ? after
 				: Math.max(after, clamp((double) preview.getAfterDelayed() / vital.getMax()));
-			if (look.wasteEnabled)
-			{
-				wasted = clamp((double) preview.getWasted() / vital.getMax());
-			}
+			wasted = look.wasteEnabled && preview.getWasted() > 0;
 		}
 
 		boolean regen = type == BarType.HITPOINTS && look.hpRegen || type == BarType.SPECIAL_ATTACK && look.specRegen;
