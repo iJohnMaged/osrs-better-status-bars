@@ -112,15 +112,14 @@ public class BarOverlay extends Overlay
 		BarStyle style = bar.styles.get(vital.getCondition());
 		Preview preview = look.previewEnabled ? hover.get(type) : null;
 
+		g.translate(layout.bar.x, layout.bar.y);
+		painter.paint(g, style, model(look, vital, preview, low, now),
+			bar.settings.getDirection(), layout.bar.width, layout.bar.height, look.opacity);
+		g.translate(-layout.bar.x, -layout.bar.y);
 		if (look.opacity < 1)
 		{
 			g.setComposite(AlphaComposite.SrcOver.derive(look.opacity));
 		}
-
-		g.translate(layout.bar.x, layout.bar.y);
-		painter.paint(g, style, model(look, vital, preview, low, now),
-			bar.settings.getDirection(), layout.bar.width, layout.bar.height);
-		g.translate(-layout.bar.x, -layout.bar.y);
 
 		drawIcon(g, layout);
 		g.setFont(bar.font);

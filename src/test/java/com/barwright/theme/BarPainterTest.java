@@ -317,4 +317,153 @@ public class BarPainterTest
 			}
 		}
 	}
+
+	private static final BarDirection[] ONE_OF_EACH = {BarDirection.RIGHT, BarDirection.LEFT, BarDirection.UP, BarDirection.DOWN};
+
+	@Test
+	public void regenerationLineIsVisibleAllTheWayOnEveryShape()
+	{
+		Color marker = new Color(255, 0, 255);
+		for (CornerShape shape : CornerShape.values())
+		{
+			for (FillStyle fill : new FillStyle[]{FillStyle.FLAT, FillStyle.RULE})
+			{
+				BarStyle style = Theme.CLEAN_FLAT.style(BarType.HITPOINTS).toBuilder().shape(shape).fill(fill).build();
+				for (BarDirection direction : ONE_OF_EACH)
+				{
+					boolean horizontal = direction.isHorizontal();
+					int w = horizontal ? 200 : 20;
+					int h = horizontal ? 20 : 200;
+					int[] pixels = render(new BarPainter(), style,
+						ContactSheet.model(0.5).regen(1).regenColor(marker).build(), direction, w, h);
+					// Pointed ends run out of far side, so leave the last few pixels
+					for (int at = 14; at < 186; at++)
+					{
+						boolean seen = false;
+						for (int across = 0; across < 20; across++)
+						{
+							int x = PAD + (horizontal ? at : across);
+							int y = PAD + (horizontal ? across : at);
+							Color c = new Color(pixels[y * (w + 2 * PAD) + x], true);
+							seen |= c.getAlpha() > 100 && c.getRed() > 150 && c.getBlue() > 150 && c.getGreen() < 90;
+						}
+						assertTrue(shape + " " + fill + " " + direction + " at " + at, seen);
+					}
+				}
+			}
+		}
+	}
+
+	@Test
+	public void hairlineRegenerationLeavesItsRuleVisible()
+	{
+		BarStyle style = Theme.HAIRLINE.style(BarType.HITPOINTS);
+		int[] pixels = render(new BarPainter(), style, ContactSheet.model(1).regen(1).build(), BarDirection.RIGHT, 100, 20);
+		assertEquals(style.getColor().getRGB(), pixels[(PAD + 19) * (100 + 2 * PAD) + PAD + 50]);
+	}
+
+	@Test
+	public void gainStandsOutFromTheEmptyPartOnEveryTheme()
+	{
+		for (Theme theme : Theme.values())
+		{
+			for (BarType type : BarType.values())
+			{
+				BarStyle style = theme.style(type);
+				BarPainter painter = new BarPainter();
+				int[] none = render(painter, style, plain(0.2), BarDirection.RIGHT, 200, 22);
+				int[] gain = render(painter, style, ContactSheet.model(0.2).preview(0.6).previewDelayed(0.9).build(), BarDirection.RIGHT, 200, 22);
+				// Loose pieces and the thin line only cover part of the bar
+				boolean sparse = style.getFill().isPieces() && style.getFrame() == FrameStyle.NONE;
+				assertTrue(theme + " " + type + " now", change(none, gain, 60, 110) > (sparse ? 10 : 70));
+				assertTrue(theme + " " + type + " later", change(none, gain, 130, 170) > (sparse ? 6 : 35));
+			}
+		}
+	}
+
+	/** Average change per pixel in some columns, over the middle rows. */
+	private static double change(int[] a, int[] b, int from, int to)
+	{
+		double sum = 0;
+		for (int y = 5; y < 20; y++)
+		{
+			for (int x = from; x < to; x++)
+			{
+				int i = (y + PAD) * (200 + 2 * PAD) + x + PAD;
+				sum += difference(a[i], b[i]);
+			}
+		}
+		return sum / (15 * (to - from));
+	}
+
+	@Test
+	public void seeThroughBarsFadeAsOnePiece()
+	{
+		// An opaque fill over a red background: at half opacity no red may show through it
+		BarStyle style = Theme.CLEAN_FLAT.style(BarType.HITPOINTS).toBuilder()
+			.color(Color.BLUE).background(Color.RED).build();
+		BarPainter painter = new BarPainter();
+		for (int pass = 0; pass < 3; pass++)
+		{
+			BufferedImage image = new BufferedImage(100, 20, BufferedImage.TYPE_INT_ARGB);
+			Graphics2D g = image.createGraphics();
+			Composite before = g.getComposite();
+			painter.paint(g, style, plain(0.5), BarDirection.RIGHT, 100, 20, 0.5f);
+			assertEquals(before, g.getComposite());
+			g.dispose();
+			Color fill = new Color(image.getRGB(20, 10), true);
+			Color empty = new Color(image.getRGB(80, 10), true);
+			assertEquals(0, fill.getRed());
+			assertEquals(255, fill.getBlue());
+			assertEquals(128, fill.getAlpha(), 2);
+			// Repainting starts clean rather than piling up
+			assertEquals(255, empty.getRed());
+			assertEquals(128, empty.getAlpha(), 2);
+		}
+	}
+
+	@Test
+	public void thinLineSurvivesEveryShapeAndFrame()
+	{
+		for (CornerShape shape : CornerShape.values())
+		{
+			for (FrameStyle frame : FrameStyle.values())
+			{
+				BarStyle style = Theme.HAIRLINE.style(BarType.HITPOINTS).toBuilder().shape(shape).frame(frame).build();
+				BarPainter painter = new BarPainter();
+				int[] empty = render(painter, style, plain(0), BarDirection.RIGHT, 200, 22);
+				int[] full = render(painter, style, plain(1), BarDirection.RIGHT, 200, 22);
+				int columns = 0;
+				for (int x = 0; x < 200; x++)
+				{
+					boolean seen = false;
+					for (int y = 0; y < 22; y++)
+					{
+						int i = (y + PAD) * (200 + 2 * PAD) + x + PAD;
+						seen |= difference(empty[i], full[i]) > 100;
+					}
+					columns += seen ? 1 : 0;
+				}
+				assertTrue(shape + " " + frame + ": " + columns, columns > 160);
+			}
+		}
+	}
+
+	@Test
+	public void shortThickBarsKeepRoomForTheFill()
+	{
+		for (Theme theme : Theme.values())
+		{
+			BarStyle style = theme.style(BarType.HITPOINTS);
+			for (int length : new int[]{20, 30, 40})
+			{
+				for (int thickness : new int[]{60, 120, 300})
+				{
+					Rectangle flat = BarPainter.fillArea(style, BarDirection.RIGHT, length, thickness);
+					Rectangle upright = BarPainter.fillArea(style, BarDirection.UP, thickness, length);
+					assertTrue(theme + " " + length + "x" + thickness, flat.width >= 6 && upright.height >= 6);
+				}
+			}
+		}
+	}
 }

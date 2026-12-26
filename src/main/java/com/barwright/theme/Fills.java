@@ -43,18 +43,32 @@ final class Fills
 
 	static void chiselled(Canvas c)
 	{
+		double t = c.thickness;
 		c.flood(c.color);
-		double e = limit(c.thickness * 0.14, 1, 4);
-		double marks = Math.max(5, c.thickness * 0.4);
-		for (double x = 0; x < c.length; x += c.between(0.4, 1.3) * marks)
+		// Wedge marks, as pressed with a chisel
+		double w = Math.max(5, t * 0.62);
+		Color cut = dark(c.accent, 0.5);
+		Color lip = fade(light(c.color, 0.55), 0.8);
+		for (double x = w * 0.4; x < c.length; x += w * 1.15)
 		{
-			double y = c.between(0.2, 0.7) * c.thickness;
-			double s = c.between(0.1, 0.22) * c.thickness;
-			c.line(fade(dark(c.color, 0.4), 0.6), 1, x, y, x + s, y + s);
-			c.line(fade(light(c.color, 0.4), 0.45), 1, x + 1, y, x + s + 1, y + s);
+			boolean down = c.random.nextInt(3) > 0;
+			double y = t * c.between(0.22, 0.32);
+			double h = t * c.between(0.42, 0.5);
+			double b = w * 0.36;
+			double[] wedge = down
+				? new double[]{x, y, x + b * 1.7, y, x + b * 0.85, y + h}
+				: new double[]{x, y + h * 0.15, x + h * 1.05, y + h * 0.5, x, y + h * 0.85};
+			double[] shifted = wedge.clone();
+			for (int i = 0; i < shifted.length; i++)
+			{
+				shifted[i] += 1;
+			}
+			c.polygon(lip, shifted);
+			c.polygon(cut, wedge);
 		}
-		c.rect(light(c.color, 0.35), 0, 0, c.length, e);
-		c.rect(dark(c.accent, 0.25), 0, c.thickness - e, c.length, e);
+		double e = limit(t * 0.14, 1, 4);
+		c.rect(light(c.color, 0.42), 0, 0, c.length, e);
+		c.rect(dark(c.accent, 0.4), 0, t - e, c.length, e);
 	}
 
 	/** Ten cells, or a multiple of ten on long thin bars. */
@@ -119,12 +133,12 @@ final class Fills
 
 	static void crosshatched(Canvas c)
 	{
-		c.flood(fade(c.color, 0.28));
+		c.flood(fade(c.color, 0.62));
 		double step = limit(c.thickness * 0.32, 3, 9);
 		for (double x = -c.thickness; x < c.length + c.thickness; x += step)
 		{
-			c.line(fade(c.accent, 0.85), 0.9, x + c.thickness, 0, x, c.thickness);
-			c.line(fade(c.accent, 0.85), 0.9, x, 0, x + c.thickness, c.thickness);
+			c.line(fade(c.accent, 0.7), 0.9, x + c.thickness, 0, x, c.thickness);
+			c.line(fade(c.accent, 0.7), 0.9, x, 0, x + c.thickness, c.thickness);
 		}
 	}
 
@@ -200,15 +214,26 @@ final class Fills
 
 	static void brushed(Canvas c)
 	{
-		c.shade(c.color, light(c.color, 0.3), 0, c.thickness * 0.35);
-		c.shade(light(c.color, 0.3), c.accent, c.thickness * 0.35, c.thickness * 0.65);
-		int lines = (int) (c.length * c.thickness / 28);
-		for (int i = 0; i < lines; i++)
+		double t = c.thickness;
+		// A polished plate: a hard band of light, falling off to a dark edge with a thin return of light
+		c.shade(dark(c.color, 0.15), light(c.color, 0.15), 0, t * 0.22);
+		c.shade(light(c.color, 0.62), c.color, t * 0.22, t * 0.3);
+		c.shade(c.color, dark(c.accent, 0.25), t * 0.52, t * 0.36);
+		c.shade(c.accent, light(c.color, 0.2), t * 0.88, t * 0.12);
+		for (double y = 0.5; y < t; y++)
 		{
-			double x = c.between(-20, c.length);
-			double y = Math.floor(c.between(0, c.thickness)) + 0.5;
-			Color shade = c.random.nextBoolean() ? light(c.color, 0.6) : dark(c.accent, 0.5);
-			c.line(fade(shade, c.between(0.1, 0.4)), 0.8, x, y, x + c.between(10, 45), y);
+			for (double x = -c.between(0, 60); x < c.length; x += c.between(30, 90))
+			{
+				c.rect(fade(c.random.nextBoolean() ? Color.WHITE : Color.BLACK, c.between(0.02, 0.11)), x, y, c.between(30, 80), 0.6);
+			}
+		}
+		// Light catching the plate at an angle
+		double step = Math.max(40, t * 3.2);
+		for (double x = step * 0.4; x < c.length; x += step)
+		{
+			double w = t * 0.45;
+			c.polygon(fade(light(c.color, 0.85), 0.3), x + t * 0.5, 0, x + t * 0.5 + w, 0, x + w, t, x, t);
+			c.polygon(fade(light(c.color, 0.85), 0.22), x + t * 0.5 + w * 1.3, 0, x + t * 0.5 + w * 1.6, 0, x + w * 1.6, t, x + w * 1.3, t);
 		}
 	}
 
@@ -602,8 +627,13 @@ final class Fills
 	/** A thin rule along the far side; the rest of the bar stays empty for the number. */
 	static void rule(Canvas c)
 	{
-		double h = limit(c.thickness * 0.2, 2, 6);
-		c.rect(c.color, 0, c.thickness - h, c.length, h);
+		c.g.setColor(c.color);
+		c.g.fill(Canvas.lane(c.outline, 0, ruleWidth(c.thickness)));
+	}
+
+	static double ruleWidth(double thickness)
+	{
+		return Math.round(limit(thickness * 0.2, 2, 6));
 	}
 
 	static void beads(Canvas c)

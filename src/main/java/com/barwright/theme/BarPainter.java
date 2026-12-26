@@ -26,6 +26,9 @@ public class BarPainter
 {
 	private static final Color DELAYED_EDGE = new Color(255, 255, 255, 110);
 	private static final Color EDGE = new Color(255, 255, 255, 220);
+	private static final Color EDGE_SHADOW = new Color(0, 0, 0, 150);
+	/** A gain colour closer than this to the empty part cannot be seen on it. */
+	private static final double TOO_ALIKE = 1.8;
 
 	private BarStyle style;
 	private BarDirection direction;
@@ -36,6 +39,16 @@ public class BarPainter
 	private BufferedImage under;
 	private BufferedImage full;
 	private BufferedImage frame;
+	/** The strip the regeneration line runs along. */
+	private Shape regenLane;
+	/** The inner outline in the fill's space. */
+	private Shape fillOutline;
+	private BufferedImage regenLine;
+	private Color regenColor;
+	/** Whole bar, for painting see-through; made when first needed. */
+	private BufferedImage composed;
+	private Color gainSource;
+	private Color gainTint;
 	private Shape outer;
 	private Shape inner;
 	/** Where the fill goes, on screen. */
@@ -46,6 +59,39 @@ public class BarPainter
 	private final Map<Integer, BufferedImage> tints = new HashMap<>();
 	private Color warningSource;
 	private Color warningTint;
+
+	/**
+	 * Paints at 0,0 with everything equally see-through. Painting each layer with its own opacity
+	 * instead would let the background show through the fill.
+	 */
+	public void paint(Graphics2D g, BarStyle style, BarModel model, BarDirection direction, int width, int height, float opacity)
+	{
+		if (opacity >= 1)
+		{
+			composed = null;
+			paint(g, style, model, direction, width, height);
+			return;
+		}
+		if (width <= 0 || height <= 0)
+		{
+			return;
+		}
+		if (composed == null || composed.getWidth() != width || composed.getHeight() != height)
+		{
+			composed = new BufferedImage(width, height, BufferedImage.TYPE_INT_ARGB);
+		}
+		Graphics2D whole = composed.createGraphics();
+		whole.setComposite(AlphaComposite.Clear);
+		whole.fillRect(0, 0, width, height);
+		whole.setComposite(AlphaComposite.SrcOver);
+		paint(whole, style, model, direction, width, height);
+		whole.dispose();
+
+		Composite before = g.getComposite();
+		g.setComposite(AlphaComposite.SrcOver.derive(alphaOf(before) * opacity));
+		g.drawImage(composed, 0, 0, null);
+		g.setComposite(before);
+	}
 
 	/** Paints at 0,0. Width and height include the frame. */
 	public void paint(Graphics2D g, BarStyle style, BarModel model, BarDirection direction, int width, int height)
@@ -71,7 +117,7 @@ public class BarPainter
 
 		Shape clip = g.getClip();
 		boolean overlays = model.getPreview() != value || model.getPreviewDelayed() > model.getPreview()
-			|| model.getWasted() > 0 || model.getRegen() >= 0;
+			|| model.getWasted() > 0;
 		if (overlays)
 		{
 			g.clip(inner);
@@ -82,11 +128,11 @@ public class BarPainter
 				band(g, model.getWasteColor(), from, 1);
 				edge(g, EDGE, from);
 			}
-			if (model.getRegen() >= 0)
-			{
-				paintRegen(g, model);
-			}
 			g.setClip(clip);
+		}
+		if (model.getRegen() > 0)
+		{
+			slice(g, regenLine(model.getRegenColor()), 0, model.getRegen());
 		}
 
 		g.drawImage(frame, 0, 0, null);
@@ -100,9 +146,9 @@ public class BarPainter
 	/** The part of the bar that fills up, in the same space as {@link #paint}. */
 	public static Rectangle fillArea(BarStyle style, BarDirection direction, int width, int height)
 	{
-		int thickness = direction.isHorizontal() ? height : width;
-		int inset = style.getFrame().inset(thickness);
-		int nub = style.getFrame().nub(thickness);
+		int size = Math.min(width, height);
+		int inset = style.getFrame().inset(size);
+		int nub = style.getFrame().nub(size);
 		Rectangle area = new Rectangle(inset, inset, Math.max(0, width - 2 * inset), Math.max(0, height - 2 * inset));
 		switch (direction)
 		{
@@ -134,14 +180,14 @@ public class BarPainter
 		}
 		else if (preview > value)
 		{
-			band(g, model.getGainColor(), value, preview);
+			band(g, gainTint(model.getGainColor()), value, preview);
 			ghost(g, value, preview, 0.6f);
 			edge(g, EDGE, preview);
 		}
 		double delayed = model.getPreviewDelayed();
 		if (delayed > preview)
 		{
-			Color gain = model.getGainColor();
+			Color gain = gainTint(model.getGainColor());
 			if (gain != null)
 			{
 				band(g, Colors.fade(gain, 0.4), preview, delayed);
@@ -187,33 +233,37 @@ public class BarPainter
 		});
 	}
 
-	private void paintRegen(Graphics2D g, BarModel model)
+	/** The gain colour, or a deep shade of the bar's own where that would vanish on a light background. */
+	private Color gainTint(Color gain)
 	{
-		int thick = across() >= 14 ? 2 : 1;
-		Rectangle r = area;
-		int run = (int) Math.round(length() * Math.min(1, model.getRegen()));
-		g.setColor(model.getRegenColor());
-		// Opposite the lit side: the bottom, or the right of a vertical bar
-		switch (direction)
+		if (gain == null || gain.equals(gainSource))
 		{
-			case LEFT:
-				g.fillRect(r.x + r.width - run, r.y + r.height - thick, run, thick);
-				break;
-			case UP:
-				g.fillRect(r.x + r.width - thick, r.y + r.height - run, thick, run);
-				break;
-			case DOWN:
-				g.fillRect(r.x + r.width - thick, r.y, thick, run);
-				break;
-			case HORIZONTAL_CENTRE:
-				g.fillRect(r.x + (r.width - run) / 2, r.y + r.height - thick, run, thick);
-				break;
-			case VERTICAL_CENTRE:
-				g.fillRect(r.x + r.width - thick, r.y + (r.height - run) / 2, thick, run);
-				break;
-			default:
-				g.fillRect(r.x, r.y + r.height - thick, run, thick);
+			return gain == null ? null : gainTint;
 		}
+		gainSource = gain;
+		Color empty = style.getBackground();
+		Color own = Colors.dark(style.getColor(), 0.5);
+		gainTint = empty.getAlpha() > 100 && Colors.contrast(gain, empty) < TOO_ALIKE
+			? new Color(own.getRed(), own.getGreen(), own.getBlue(), gain.getAlpha()) : gain;
+		return gainTint;
+	}
+
+	private BufferedImage regenLine(Color color)
+	{
+		if (regenLine == null || !color.equals(regenColor))
+		{
+			regenColor = color;
+			regenLine = image();
+			Graphics2D g = graphics(regenLine);
+			g.transform(fillSpace);
+			// A dark line beside it keeps it readable on light fills
+			g.setColor(Colors.fade(Color.BLACK, 0.45));
+			g.fill(AffineTransform.getTranslateInstance(0, -1).createTransformedShape(regenLane));
+			g.setColor(color);
+			g.fill(regenLane);
+			g.dispose();
+		}
+		return regenLine;
 	}
 
 	private void paintWarning(Graphics2D g, BarModel model)
@@ -231,7 +281,7 @@ public class BarPainter
 		if (!color.equals(warningSource))
 		{
 			warningSource = color;
-			warningTint = Colors.fade(color, 0.45);
+			warningTint = Colors.fade(color, 0.32);
 		}
 		double strength = Math.min(1, model.getWarning());
 		g.setColor(Colors.fade(warningTint, strength));
@@ -404,10 +454,15 @@ public class BarPainter
 		if (centred() || backwards)
 		{
 			block(g, span[0], 1);
+			g.setColor(EDGE_SHADOW);
+			block(g, span[0] - 1, 1);
+			g.setColor(color);
 		}
 		if (centred() || !backwards)
 		{
 			block(g, span[0] + span[1] - 1, 1);
+			g.setColor(EDGE_SHADOW);
+			block(g, span[0] + span[1], 1);
 		}
 	}
 
@@ -418,6 +473,8 @@ public class BarPainter
 		this.width = width;
 		this.height = height;
 		tints.clear();
+		regenLine = null;
+		gainSource = null;
 		area = fillArea(style, direction, width, height);
 		shades = style.getFill().motion().shades(style);
 
@@ -425,9 +482,10 @@ public class BarPainter
 		int length = horizontal ? width : height;
 		int thickness = horizontal ? height : width;
 		FrameStyle frameStyle = style.getFrame();
-		int margin = frameStyle.margin(thickness);
-		int border = frameStyle.border(thickness);
-		int nub = frameStyle.nub(thickness);
+		int size = Math.min(width, height);
+		int margin = frameStyle.margin(size);
+		int border = frameStyle.border(size);
+		int nub = frameStyle.nub(size);
 
 		AffineTransform along = along(direction, width, height);
 		Shape silhouette = AffineTransform.getTranslateInstance(margin, margin)
@@ -446,6 +504,11 @@ public class BarPainter
 
 		fillSpace = new AffineTransform(along);
 		fillSpace.translate(margin + border, margin + border);
+		fillOutline = new AffineTransform(upright()).createTransformedShape(
+			AffineTransform.getTranslateInstance(-fillSpace.getTranslateX(), -fillSpace.getTranslateY()).createTransformedShape(inner));
+		double regenWidth = across() >= 14 ? 2 : 1;
+		double regenFrom = style.getFill() == FillStyle.RULE ? Fills.ruleWidth(across()) + 1 : 0;
+		regenLane = Canvas.lane(fillOutline, regenFrom, regenWidth);
 
 		full = paintFill(style.getColor(), style.getAccent());
 		under = image();
@@ -496,7 +559,7 @@ public class BarPainter
 		Graphics2D g = graphics(image);
 		g.clip(new Rectangle2D.Double(area.x, area.y, area.width, area.height));
 		g.transform(fillSpace);
-		style.getFill().paint(new Canvas(g, length(), across(), color, accent, upright()));
+		style.getFill().paint(new Canvas(g, length(), across(), color, accent, upright(), fillOutline));
 		g.dispose();
 
 		// Cut to the inner outline with a smooth edge

@@ -23,6 +23,7 @@ enum Motion
 	SWEEP;
 
 	private static final int SHADES = 16;
+	private static final int MOST_PUFFS = 40;
 
 	/** Colours from invisible to full, made once per style. */
 	Color[] shades(BarStyle style)
@@ -71,9 +72,10 @@ enum Motion
 				break;
 			case DRIFT:
 				int span = length + 2 * thickness;
-				for (int i = 0; i * thickness < length * 2; i++)
+				int step = Math.max(thickness, length * 2 / MOST_PUFFS + 1);
+				for (int i = 0; i * step < length * 2; i++)
 				{
-					double x = (i * thickness * 0.61 + now / 1000.0 * (4 + i % 3 * 3)) % span - thickness;
+					double x = (i * step * 0.61 + now / 1000.0 * (4 + i % 3 * 3)) % span - thickness;
 					g.setColor(shade(shades, 0.4 + 0.6 * wave(now, 5000, i * 0.29)));
 					g.fillOval((int) x, thickness * (i * 31 % 70 - 10) / 100, thickness + i * 5 % thickness, thickness * 2 / 3);
 				}

@@ -68,7 +68,7 @@ public enum CornerShape
 				double a = t * 0.5;
 				return polygon(0, 0, l - a, 0, l, t / 2, l - a, t, 0, t);
 			case TAPERED:
-				return polygon(0, 0, l, t * 0.2, l, t * 0.8, 0, t);
+				return polygon(0, 0, l, t * 0.1, l, t * 0.9, 0, t);
 			case SWALLOWTAIL:
 				return polygon(0, 0, l, 0, l - t * 0.4, t / 2, l, t, 0, t);
 			case RAGGED:

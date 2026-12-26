@@ -52,9 +52,10 @@ final class FrameCanvas
 		this.horizontal = horizontal;
 		this.along = along;
 		this.thickness = horizontal ? height : width;
-		this.border = style.getFrame().border(thickness);
-		this.margin = style.getFrame().margin(thickness);
-		this.nub = style.getFrame().nub(thickness);
+		int size = Math.min(width, height);
+		this.border = style.getFrame().border(size);
+		this.margin = style.getFrame().margin(size);
+		this.nub = style.getFrame().nub(size);
 	}
 
 	void fill(Color c, Shape s)
