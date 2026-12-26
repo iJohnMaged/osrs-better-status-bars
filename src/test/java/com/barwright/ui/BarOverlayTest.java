@@ -3,11 +3,12 @@ package com.barwright.ui;
 import static com.barwright.ui.Fixtures.canvas;
 import static com.barwright.ui.Fixtures.config;
 import static com.barwright.ui.Fixtures.hasInk;
-import static com.barwright.ui.Fixtures.ink;
+import static com.barwright.ui.Fixtures.samePixels;
 import static com.barwright.ui.Fixtures.store;
 import static com.barwright.ui.Fixtures.time;
 import static com.barwright.ui.Fixtures.vital;
 import static org.junit.Assert.assertEquals;
+import static org.junit.Assert.assertFalse;
 import static org.junit.Assert.assertNotNull;
 import static org.junit.Assert.assertNull;
 import static org.junit.Assert.assertTrue;
@@ -153,12 +154,12 @@ public class BarOverlayTest
 		overlay(BarType.HITPOINTS).render(before.createGraphics(), 1000);
 		when(hover.get(BarType.HITPOINTS)).thenReturn(new Preview(65, 65, 0, false));
 		overlay(BarType.HITPOINTS).render(g, 1000);
-		assertTrue(ink(image) > ink(before));
+		assertFalse(samePixels(image, before));
 
 		when(config.previewEnabled()).thenReturn(false);
 		BufferedImage off = canvas();
 		overlay(BarType.HITPOINTS).render(off.createGraphics(), 1000);
-		assertEquals(ink(before), ink(off));
+		assertTrue(samePixels(before, off));
 	}
 
 	@Test

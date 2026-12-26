@@ -10,6 +10,7 @@ import com.barwright.vitals.PrayerTime;
 import com.barwright.vitals.Vital;
 import java.awt.Color;
 import java.awt.image.BufferedImage;
+import java.util.Arrays;
 import org.mockito.Mockito;
 
 final class Fixtures
@@ -74,16 +75,16 @@ final class Fixtures
 
 	static boolean hasInk(BufferedImage image)
 	{
-		return ink(image) > 0;
+		return Arrays.stream(pixels(image)).anyMatch(argb -> argb >>> 24 != 0);
 	}
 
-	static int ink(BufferedImage image)
+	static boolean samePixels(BufferedImage a, BufferedImage b)
 	{
-		int count = 0;
-		for (int argb : image.getRGB(0, 0, image.getWidth(), image.getHeight(), null, 0, image.getWidth()))
-		{
-			count += argb >>> 24 != 0 ? 1 : 0;
-		}
-		return count;
+		return Arrays.equals(pixels(a), pixels(b));
+	}
+
+	private static int[] pixels(BufferedImage image)
+	{
+		return image.getRGB(0, 0, image.getWidth(), image.getHeight(), null, 0, image.getWidth());
 	}
 }

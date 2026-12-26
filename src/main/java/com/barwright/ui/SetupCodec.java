@@ -2,13 +2,13 @@ package com.barwright.ui;
 
 import com.barwright.BarwrightConfig;
 import com.google.gson.Gson;
+import com.google.gson.JsonElement;
+import com.google.gson.JsonObject;
 import com.google.gson.JsonParseException;
-import com.google.gson.reflect.TypeToken;
 import java.awt.Color;
 import java.io.ByteArrayInputStream;
 import java.io.ByteArrayOutputStream;
 import java.io.IOException;
-import java.lang.reflect.Type;
 import java.nio.charset.StandardCharsets;
 import java.util.Base64;
 import java.util.HashMap;
@@ -33,9 +33,6 @@ class SetupCodec
 	private static final int MAX_TEXT = 20_000;
 	private static final int MAX_JSON = 60_000;
 	private static final int MAX_FONT_SIZE = 200;
-	private static final Type SETUP_TYPE = new TypeToken<Map<String, String>>()
-	{
-	}.getType();
 
 	/** The message is shown to the user. */
 	static class InvalidSetupException extends Exception
@@ -90,7 +87,7 @@ class SetupCodec
 			{
 				throw new InvalidSetupException("This setup has a setting this version does not know. It may come from a newer version.");
 			}
-			if (e.getValue() == null || !isValid(item, e.getValue()))
+			if (!isValid(item, e.getValue()))
 			{
 				throw new InvalidSetupException("This setup has a bad value for \"" + item.name() + "\".");
 			}
@@ -130,16 +127,25 @@ class SetupCodec
 		{
 			throw new InvalidSetupException("This setup is too long to be real.");
 		}
-		Map<String, String> values = null;
+		Map<String, String> values = new HashMap<>();
 		try
 		{
-			values = gson.fromJson(decode(trimmed), SETUP_TYPE);
+			JsonObject json = gson.fromJson(decode(trimmed), JsonObject.class);
+			if (json != null)
+			{
+				for (Map.Entry<String, JsonElement> e : json.entrySet())
+				{
+					// Anything but plain text throws one of the exceptions below
+					values.put(e.getKey(), e.getValue().getAsString());
+				}
+			}
 		}
-		catch (IllegalArgumentException | IOException | JsonParseException ignored)
+		catch (IllegalStateException | UnsupportedOperationException | IllegalArgumentException | IOException | JsonParseException ignored)
 		{
 			// Reported below
+			values.clear();
 		}
-		if (values == null || values.isEmpty())
+		if (values.isEmpty())
 		{
 			throw new InvalidSetupException("This setup is damaged or incomplete. Copy it again.");
 		}
@@ -176,7 +182,7 @@ class SetupCodec
 
 	private boolean isValid(ConfigItemDescriptor item, String value)
 	{
-		Type type = item.getType();
+		Class<?> type = item.getType() instanceof Class ? (Class<?>) item.getType() : Object.class;
 		if (type == boolean.class)
 		{
 			return value.equals("true") || value.equals("false");
@@ -185,9 +191,9 @@ class SetupCodec
 		{
 			return isValidFont(value);
 		}
-		if (type instanceof Class && ((Class<?>) type).isEnum())
+		if (type.isEnum())
 		{
-			for (Object constant : ((Class<?>) type).getEnumConstants())
+			for (Object constant : type.getEnumConstants())
 			{
 				if (((Enum<?>) constant).name().equals(value))
 				{
