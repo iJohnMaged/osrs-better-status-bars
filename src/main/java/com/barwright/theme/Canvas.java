@@ -7,6 +7,7 @@ import java.awt.Graphics2D;
 import java.awt.RenderingHints;
 import java.awt.Shape;
 import java.awt.geom.AffineTransform;
+import java.awt.geom.Area;
 import java.awt.geom.Ellipse2D;
 import java.awt.geom.Line2D;
 import java.awt.geom.Path2D;
@@ -26,10 +27,12 @@ final class Canvas
 	final Color accent;
 	/** Turns something upright on screen into this space, whatever way the bar runs. */
 	final AffineTransform upright;
+	/** What the fill will be cut to. */
+	final Shape outline;
 	/** Same sequence every time, so a repaint looks the same. */
 	final Random random = new Random(42);
 
-	Canvas(Graphics2D g, double length, double thickness, Color color, Color accent, AffineTransform upright)
+	Canvas(Graphics2D g, double length, double thickness, Color color, Color accent, AffineTransform upright, Shape outline)
 	{
 		this.g = g;
 		this.length = length;
@@ -37,6 +40,7 @@ final class Canvas
 		this.color = color;
 		this.accent = accent;
 		this.upright = upright;
+		this.outline = outline;
 	}
 
 	void smooth(boolean on)
@@ -100,6 +104,18 @@ final class Canvas
 		}
 		path.closePath();
 		return path;
+	}
+
+	/** A strip that follows the far side of an outline, some way in from it. */
+	static Shape lane(Shape outline, double from, double width)
+	{
+		Rectangle2D bounds = outline.getBounds2D();
+		Area lane = new Area(outline);
+		lane.intersect(new Area(AffineTransform.getTranslateInstance(0, -from).createTransformedShape(outline)));
+		lane.subtract(new Area(AffineTransform.getTranslateInstance(0, -from - width).createTransformedShape(outline)));
+		// Notched ends also face the far side; they are not part of it
+		lane.intersect(new Area(new Rectangle2D.Double(bounds.getX(), bounds.getCenterY(), bounds.getWidth(), bounds.getHeight())));
+		return lane;
 	}
 
 	double between(double min, double max)

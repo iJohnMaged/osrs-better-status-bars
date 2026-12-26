@@ -18,7 +18,8 @@ public enum FrameStyle
 	WOODEN("Wooden", 0.2, 8, Frames::wooden),
 	ROPE("Rope", 0.2, 8, Frames::rope),
 	BONE("Bone", 0.16, 6, Frames::bone),
-	SPIKED("Wrought spikes", 0.1, 3, Frames::spiked),
+	ROOTS("Twisted roots", 0.2, 8, Frames::roots),
+	SPIKED("Wrought spikes", 0.07, 3, Frames::spiked),
 	ICICLES("Icicles", 0.13, 5, Frames::icicles),
 	GAUGE("Gauge marks", 0.14, 5, Frames::gauge),
 	STITCHED("Stitched hem", 0.17, 6, Frames::stitched),
@@ -43,7 +44,7 @@ public enum FrameStyle
 		this.painter = painter;
 	}
 
-	/** Width of the frame itself on a bar this thick. */
+	/** Width of the frame itself. Thickness here and below is the bar's shorter side. */
 	int border(int thickness)
 	{
 		if (widest == 0 || thickness < 5)
@@ -62,7 +63,7 @@ public enum FrameStyle
 	{
 		if ((this == GLOW || this == SPIKED) && thickness >= 10)
 		{
-			return Math.max(1, Math.min(8, Math.round(thickness * 0.15f)));
+			return Math.max(1, Math.min(10, Math.round(thickness * (this == SPIKED ? 0.2f : 0.15f))));
 		}
 		return 0;
 	}
@@ -73,7 +74,7 @@ public enum FrameStyle
 		return this == BATTERY && thickness >= 8 ? Math.max(2, Math.min(8, Math.round(thickness * 0.2f))) : 0;
 	}
 
-	/** Distance from the edge of the bar to its fill along the sides, for a bar this thick. */
+	/** Distance from the edge of the bar to its fill along the sides, for a bar whose shorter side is this. */
 	public int inset(int thickness)
 	{
 		return margin(thickness) + border(thickness);

@@ -15,6 +15,7 @@ import java.awt.geom.Line2D;
 import java.awt.geom.Point2D;
 import java.awt.geom.Rectangle2D;
 import java.awt.geom.RoundRectangle2D;
+import java.util.List;
 
 /** The painters behind {@link FrameStyle}. */
 final class Frames
@@ -222,6 +223,52 @@ final class Frames
 		c.g.setClip(clip);
 	}
 
+	/** Two roots winding round each other, with a leaf here and there. */
+	static void roots(FrameCanvas c)
+	{
+		c.fill(dark(c.color, 0.6), c.ring);
+		if (c.border < 2)
+		{
+			c.fill(c.color, c.ring);
+			return;
+		}
+		double b = c.border;
+		Shape clip = c.g.getClip();
+		c.g.clip(c.outer);
+		double step = Math.max(1, b * 0.3);
+		List<Point2D> points = c.walk(step);
+		double cx = c.width / 2.0;
+		double cy = c.height / 2.0;
+		for (int strand = 0; strand < 2; strand++)
+		{
+			for (int i = 0; i < points.size(); i++)
+			{
+				Point2D p = points.get(i);
+				boolean side = c.horizontal ? p.getY() > b && p.getY() < c.height - b : p.getX() < b || p.getX() > c.width - b;
+				double sway = Math.sin(i * step / b * 0.9 + strand * Math.PI) * b * 0.28;
+				double x = p.getX() + (side ? sway : 0);
+				double y = p.getY() + (side ? 0 : sway);
+				double r = b * 0.27;
+				c.fill(dark(c.color, 0.5), circle(x, y, r + 0.5));
+				c.fill(strand == 0 ? c.color : light(c.color, 0.22), circle(x, y, r));
+				c.fill(light(c.color, 0.45), circle(x - r * 0.35, y - r * 0.35, r * 0.35));
+			}
+		}
+		int every = (int) Math.max(6, c.thickness * 1.3 / step);
+		for (int i = every / 2; i < points.size(); i += every)
+		{
+			Point2D p = points.get(i);
+			double dx = p.getX() < cx ? 1 : -1;
+			double dy = p.getY() < cy ? 1 : -1;
+			double s = b * 0.75;
+			Shape leaf = Canvas.path(p.getX() - dx * s * 0.6, p.getY() - dy * s * 0.4, p.getX() + dx * s * 0.2, p.getY() - dy * s * 0.5,
+				p.getX() + dx * s, p.getY() + dy * s * 0.6, p.getX() - dx * s * 0.2, p.getY() + dy * s * 0.4);
+			c.stroke(dark(c.accent, 0.6), 1, leaf);
+			c.fill(c.accent, leaf);
+		}
+		c.g.setClip(clip);
+	}
+
 	static void bone(FrameCanvas c)
 	{
 		c.fill(dark(c.color, 0.55), c.ring);
@@ -272,7 +319,7 @@ final class Frames
 		if (c.margin > 0)
 		{
 			double step = Math.max(8, c.thickness * 0.62);
-			double half = Math.min(step * 0.3, c.margin * 0.9);
+			double half = Math.min(step * 0.32, c.margin);
 			double length = Math.max(c.width, c.height);
 			int n = Math.max(1, (int) ((length - 2 * c.thickness) / step));
 			double from = (length - (n - 1) * step) / 2;
@@ -280,7 +327,7 @@ final class Frames
 			{
 				double at = from + i * step;
 				double base = c.margin + c.border;
-				double tall = i % 2 == 0 ? 0 : c.margin * 0.4;
+				double tall = i % 2 == 0 || c.margin < 6 ? 0 : c.margin * 0.4;
 				for (int side = 0; side < 2; side++)
 				{
 					double tip = side == 0 ? tall : c.thickness - tall;
@@ -288,12 +335,12 @@ final class Frames
 					Shape spike = c.horizontal
 						? Canvas.path(at - half, foot, at, tip, at + half, foot)
 						: Canvas.path(foot, at - half, tip, at, foot, at + half);
-					c.under.setColor(side == 0 ? light(c.color, 0.2) : dark(c.color, 0.2));
+					c.under.setColor(side == 0 ? light(c.color, 0.35) : light(c.color, 0.15));
 					c.under.fill(spike);
 					Shape facet = c.horizontal
 						? Canvas.path(at, foot, at, tip, at + half, foot)
 						: Canvas.path(foot, at, tip, at, foot, at + half);
-					c.under.setColor(dark(c.color, 0.5));
+					c.under.setColor(dark(c.color, 0.4));
 					c.under.fill(facet);
 				}
 			}
@@ -350,7 +397,8 @@ final class Frames
 		for (int i = 1; i < parts; i++)
 		{
 			boolean half = i * 2 == parts;
-			double tall = c.thickness * (half ? 0.4 : i % 2 == 0 ? 0.26 : 0.15);
+			double tall = c.thickness * (half ? 0.15 : i % 2 == 0 ? 0.12 : 0.08);
+			tall = Math.max(half ? 3 : 2, tall);
 			double at = i * length / parts;
 			double w = half ? 2 : 1;
 			Shape mark = c.horizontal

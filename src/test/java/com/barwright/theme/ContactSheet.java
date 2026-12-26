@@ -23,6 +23,12 @@ public class ContactSheet
 	{
 		File folder = new File(args.length > 0 ? args[0] : "build");
 		folder.mkdirs();
+		sheets(folder, "themes-", false);
+		sheets(folder, "states-", true);
+	}
+
+	private static void sheets(File folder, String name, boolean states) throws Exception
+	{
 		Theme[] themes = Theme.values();
 		int perSheet = COLUMNS * ROWS;
 		for (int from = 1, sheet = 1; from < themes.length; from += perSheet, sheet++)
@@ -33,14 +39,14 @@ public class ContactSheet
 			{
 				int cell = i - from;
 				Graphics2D c = (Graphics2D) g.create(cell % COLUMNS * CELL_W, cell / COLUMNS * CELL_H, CELL_W, CELL_H);
-				cell(c, themes[i]);
+				cell(c, themes[i], states);
 				c.dispose();
 			}
-			ImageIO.write(image, "png", new File(folder, "themes-" + sheet + ".png"));
+			ImageIO.write(image, "png", new File(folder, name + sheet + ".png"));
 		}
 	}
 
-	private static void cell(Graphics2D g, Theme theme)
+	private static void cell(Graphics2D g, Theme theme, boolean states)
 	{
 		// Something like the game behind the bars
 		g.setColor(new Color(74, 92, 52));
@@ -52,6 +58,11 @@ public class ContactSheet
 		g.setColor(Color.WHITE);
 		g.drawString(theme.toString(), 10, 16);
 		int y = 24;
+		if (states)
+		{
+			states(g, theme);
+			return;
+		}
 		for (BarType type : BarType.values())
 		{
 			BarModel.BarModelBuilder model = model(0.65);
@@ -72,6 +83,22 @@ public class ContactSheet
 			x += w + 8;
 		}
 		bar(g, theme, BarType.RUN_ENERGY, model(1).build(), BarDirection.UP, x, 14, 9, 145, "");
+	}
+
+	/** Rows: regeneration, gain with a later heal and waste, loss, warning. */
+	private static void states(Graphics2D g, Theme theme)
+	{
+		BarModel[] models = {
+			model(0.65).regen(1).build(),
+			model(0.4).preview(0.6).previewDelayed(0.8).wasted(0.1).build(),
+			model(0.65).preview(0.4).previewDelayed(0.4).build(),
+			model(0.2).warning(1).build()};
+		for (int i = 0; i < models.length; i++)
+		{
+			BarType type = BarType.values()[i];
+			bar(g, theme, type, models[i], BarDirection.RIGHT, 10, 24 + i * 34, 280, i == 0 ? 30 : 22, "64 / 99");
+			bar(g, theme, type, models[i], i % 2 == 0 ? BarDirection.UP : BarDirection.VERTICAL_CENTRE, 305 + i * 32, 14, 24, 145, "");
+		}
 	}
 
 	static BarModel.BarModelBuilder model(double value)
@@ -102,10 +129,10 @@ public class ContactSheet
 		int ty = (h - m.getHeight()) / 2 + m.getAscent();
 		b.setRenderingHint(RenderingHints.KEY_TEXT_ANTIALIASING, RenderingHints.VALUE_TEXT_ANTIALIAS_OFF);
 		b.setColor(style.getTextOutline());
-		for (int d = 0; d < 9; d++)
-		{
-			b.drawString(text, tx + d % 3 - 1, ty + d / 3 - 1);
-		}
+		b.drawString(text, tx - 1, ty);
+		b.drawString(text, tx + 1, ty);
+		b.drawString(text, tx, ty - 1);
+		b.drawString(text, tx, ty + 1);
 		b.setColor(style.getTextColor());
 		b.drawString(text, tx, ty);
 		b.dispose();
