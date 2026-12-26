@@ -27,11 +27,13 @@ public class BarPainter
 	private static final Color DELAYED_EDGE = new Color(255, 255, 255, 110);
 	private static final Color EDGE = new Color(255, 255, 255, 220);
 	private static final Color EDGE_SHADOW = new Color(0, 0, 0, 150);
-	/** A gain colour closer than this to the empty part cannot be seen on it. */
+	/** A gain colour closer than this to the empty part or the fill cannot be told from it. */
 	private static final double TOO_ALIKE = 1.8;
 
 	/** Length of the waste mark on a square end. Small, as a long one covers the fill and the bar looks emptier. */
 	private static final int WASTE_LENGTH = 4;
+	/** Fewest pixels of it, for thin bars. */
+	private static final int WASTE_AREA = 30;
 
 	private BarStyle style;
 	private BarDirection direction;
@@ -129,8 +131,8 @@ public class BarPainter
 			if (model.isWasted())
 			{
 				double from = 1 - wasteShare;
+				// No line in front of it: that would look like where the bar ends up
 				band(g, model.getWasteColor(), from, 1);
-				edge(g, EDGE, from);
 			}
 			g.setClip(clip);
 		}
@@ -184,9 +186,11 @@ public class BarPainter
 		}
 		else if (preview > value)
 		{
+			// Lit-up fill added after the current one. A faded one looks like fill that was taken away
+			ghost(g, value, preview, 0.9f);
 			band(g, gainTint(model.getGainColor()), value, preview);
-			ghost(g, value, preview, 0.6f);
 			edge(g, EDGE, preview);
+			edge(g, EDGE, value);
 		}
 		double delayed = model.getPreviewDelayed();
 		if (delayed > preview)
@@ -237,7 +241,7 @@ public class BarPainter
 		});
 	}
 
-	/** The gain colour, or a deep shade of the bar's own where that would vanish on a light background. */
+	/** The gain colour, or a deep shade of the bar's own where that would vanish on a light background or fill. */
 	private Color gainTint(Color gain)
 	{
 		if (gain == null || gain.equals(gainSource))
@@ -246,8 +250,9 @@ public class BarPainter
 		}
 		gainSource = gain;
 		Color empty = style.getBackground();
-		Color own = Colors.dark(style.getColor(), 0.5);
+		Color own = Colors.dark(style.getColor(), 0.65);
 		gainTint = empty.getAlpha() > 100 && Colors.contrast(gain, empty) < TOO_ALIKE
+			|| Colors.contrast(gain, style.getColor()) < TOO_ALIKE
 			? new Color(own.getRed(), own.getGreen(), own.getBlue(), gain.getAlpha()) : gain;
 		return gainTint;
 	}
@@ -543,9 +548,11 @@ public class BarPainter
 		int length = length();
 		int across = across();
 		int most = length / (centred() ? 16 : 8);
+		// Loose pieces and thin lines only paint part of the height
+		int enough = Math.max(WASTE_AREA, WASTE_LENGTH * across / (loosePieces() ? 2 : 1));
 		int mark = 0;
 		int covered = 0;
-		while (mark < most && covered < WASTE_LENGTH * across)
+		while (mark < most && covered < enough)
 		{
 			boolean atStart = direction == BarDirection.LEFT || direction == BarDirection.UP || direction == BarDirection.VERTICAL_CENTRE;
 			int at = atStart ? mark : length - 1 - mark;
@@ -553,7 +560,8 @@ public class BarPainter
 			{
 				int x = area.x + (direction.isHorizontal() ? at : i);
 				int y = area.y + (direction.isHorizontal() ? i : at);
-				covered += inner.contains(x + 0.5, y + 0.5) && frame.getRGB(x, y) >>> 24 < 128 ? 1 : 0;
+				boolean painted = loosePieces() ? full.getRGB(x, y) >>> 24 > 127 : inner.contains(x + 0.5, y + 0.5);
+				covered += painted && frame.getRGB(x, y) >>> 24 < 128 ? 1 : 0;
 			}
 			mark++;
 		}

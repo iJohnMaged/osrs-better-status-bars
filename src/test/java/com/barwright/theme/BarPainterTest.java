@@ -407,6 +407,28 @@ public class BarPainterTest
 		}
 	}
 
+	/** The current value has to stay readable: a line where it ends, and a gain unlike the fill. */
+	@Test
+	public void gainStandsOutFromTheFillOnEveryTheme()
+	{
+		for (Theme theme : Theme.values())
+		{
+			for (BarType type : BarType.values())
+			{
+				BarStyle style = theme.style(type);
+				BarPainter painter = new BarPainter();
+				int[] full = render(painter, style, plain(1), BarDirection.RIGHT, 200, 22);
+				int[] gain = render(painter, style, ContactSheet.model(0.5).preview(1).previewDelayed(1).build(), BarDirection.RIGHT, 200, 22);
+				boolean sparse = style.getFill().isPieces() && style.getFrame() == FrameStyle.NONE;
+				assertTrue(theme + " " + type + " gain " + change(full, gain, 110, 170), change(full, gain, 110, 170) > (sparse ? 10 : 40));
+				Rectangle area = BarPainter.fillArea(style, BarDirection.RIGHT, 200, 22);
+				int end = area.x + (int) Math.round(area.width * 0.5);
+				assertEquals(theme + " " + type + " fill unchanged", 0, change(full, gain, area.x, end - 1), 0);
+				assertTrue(theme + " " + type + " line", change(full, gain, end - 1, end + 1) > 40);
+			}
+		}
+	}
+
 	/** Average change per pixel in some columns, over the middle rows. */
 	private static double change(int[] a, int[] b, int from, int to)
 	{
