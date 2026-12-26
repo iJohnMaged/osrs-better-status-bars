@@ -4,6 +4,7 @@ import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertFalse;
 import static org.junit.Assert.assertTrue;
 import java.util.Random;
+import java.util.stream.IntStream;
 import org.junit.Test;
 
 public class PrayerClockTest
@@ -100,9 +101,10 @@ public class PrayerClockTest
 	@Test
 	public void withinOneTickAfterTheFirstDrainedPoint()
 	{
-		Random random = new Random(1);
-		for (int run = 0; run < 3000; run++)
+		// Independent runs, side by side because there are many
+		IntStream.range(0, 3000).parallel().forEach(run ->
 		{
+			Random random = new Random(run);
 			Server server = new Server();
 			server.resistance = 60 + 2 * random.nextInt(60);
 			server.counter = random.nextInt(server.resistance + 1);
@@ -132,7 +134,7 @@ public class PrayerClockTest
 				clock.tick(server.tick(false), now);
 			}
 			assertFalse(clock.time(server.effect, now).isDraining());
-		}
+		});
 	}
 
 	@Test
