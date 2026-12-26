@@ -183,8 +183,12 @@ public class BarOverlay extends Overlay
 		{
 			return;
 		}
-		Rectangle room = layout.icon;
-		BufferedImage icon = sprites.get(iconSprite(), room.width);
+		drawIcon(g, layout.icon);
+	}
+
+	private void drawIcon(Graphics2D g, Rectangle room)
+	{
+		BufferedImage icon = sprites.get(iconSprite(), Math.min(room.width, room.height));
 		if (icon != null)
 		{
 			g.drawImage(icon, room.x + (room.width - icon.getWidth()) / 2, room.y + (room.height - icon.getHeight()) / 2, null);
@@ -231,13 +235,16 @@ public class BarOverlay extends Overlay
 		TextPosition timeAt = look.timePosition == TimePosition.WITH_NUMBER ? numberAt
 			: TextPosition.valueOf(look.timePosition.name());
 
+		// The icon goes wherever the number goes
+		int icon = layout.numberIcon;
 		int numberEnd = NOTHING;
 		if (layout.number != null)
 		{
 			int timeWidth = horizontal && layout.time != null && layout.timeBefore == layout.numberBefore && !timeText.isEmpty()
 				? g.getFontMetrics().stringWidth(timeText) + BarLayout.GAP : 0;
-			numberEnd = drawOutside(g, number, layout.number, horizontal, layout.numberBefore, NOTHING, timeWidth, style);
+			numberEnd = drawOutside(g, icon, number, layout.number, horizontal, layout.numberBefore, NOTHING, timeWidth, style);
 			number = "";
+			icon = 0;
 		}
 		else if (numberAt == TextPosition.BEFORE || numberAt == TextPosition.AFTER)
 		{
@@ -248,33 +255,26 @@ public class BarOverlay extends Overlay
 		{
 			// A previewed number can need more than its room: start past it
 			boolean sameSide = horizontal && layout.number != null && layout.timeBefore == layout.numberBefore;
-			drawOutside(g, timeText, layout.time, horizontal, layout.timeBefore, sameSide ? numberEnd : NOTHING, 0, style);
+			drawOutside(g, 0, timeText, layout.time, horizontal, layout.timeBefore, sameSide ? numberEnd : NOTHING, 0, style);
 			timeText = "";
 		}
 
-		if (!number.isEmpty() && !timeText.isEmpty() && numberAt == timeAt)
+		if (numberAt == timeAt)
 		{
-			if (horizontal)
-			{
-				drawInside(g, number + "  " + timeText, layout.bar, numberAt, true, 0, 1, style);
-			}
-			else
-			{
-				drawInside(g, number, layout.bar, numberAt, false, 0, 2, style);
-				drawInside(g, timeText, layout.bar, numberAt, false, 1, 2, style);
-			}
+			drawInside(g, icon, number, timeText, layout.bar, numberAt, horizontal, style);
 			return;
 		}
-		drawInside(g, number, layout.bar, numberAt, horizontal, 0, 1, style);
-		drawInside(g, timeText, layout.bar, timeAt, horizontal, 0, 1, style);
+		drawInside(g, icon, number, "", layout.bar, numberAt, horizontal, style);
+		drawInside(g, 0, "", timeText, layout.bar, timeAt, horizontal, style);
 	}
 
 	/**
+	 * @param icon size of the icon in front of the text, or 0
 	 * @param from where the text next to it on the same side ended, or NOTHING
 	 * @param more width still to come beyond this text, to be kept on screen as well
 	 * @return where this text ended, seen from the bar
 	 */
-	private int drawOutside(Graphics2D g, String text, Rectangle room, boolean horizontal, boolean before,
+	private int drawOutside(Graphics2D g, int icon, String text, Rectangle room, boolean horizontal, boolean before,
 		int from, int more, BarStyle style)
 	{
 		if (text.isEmpty())
@@ -283,10 +283,10 @@ public class BarOverlay extends Overlay
 		}
 		if (!horizontal)
 		{
-			draw(g, text, room, TextDrawer.Align.CENTRE, style);
+			draw(g, icon, text, room, TextDrawer.Align.CENTRE, style);
 			return NOTHING;
 		}
-		int width = g.getFontMetrics().stringWidth(text);
+		int width = width(g, icon, text);
 		int x;
 		if (before)
 		{
@@ -298,19 +298,39 @@ public class BarOverlay extends Overlay
 			int left = from == NOTHING ? room.x : Math.max(room.x, from + BarLayout.GAP);
 			x = Math.min(left, screenRight() - width - more);
 		}
-		TextDrawer.draw(g, text, new Rectangle(x, room.y, width, room.height), TextDrawer.Align.LEFT, style);
+		drawAt(g, icon, text, x, room, style);
 		return before ? x : x + width;
 	}
 
 	/** Moves text that would run off the screen back onto it. */
-	private void draw(Graphics2D g, String text, Rectangle room, TextDrawer.Align align, BarStyle style)
+	private void draw(Graphics2D g, int icon, String text, Rectangle room, TextDrawer.Align align, BarStyle style)
 	{
-		int width = g.getFontMetrics().stringWidth(text);
+		int width = width(g, icon, text);
 		int x = align == TextDrawer.Align.LEFT ? room.x
 			: align == TextDrawer.Align.RIGHT ? room.x + room.width - width
 			: room.x + (room.width - width) / 2;
 		x = Math.max(Math.min(x, screenRight() - width), screenLeft());
-		TextDrawer.draw(g, text, new Rectangle(x, room.y, width, room.height), TextDrawer.Align.LEFT, style);
+		drawAt(g, icon, text, x, room, style);
+	}
+
+	private static int width(Graphics2D g, int icon, String text)
+	{
+		return lead(icon, text) + g.getFontMetrics().stringWidth(text);
+	}
+
+	/** Width in front of the text. */
+	private static int lead(int icon, String text)
+	{
+		return icon == 0 || text.isEmpty() ? icon : icon + BarLayout.NUMBER_ICON_GAP;
+	}
+
+	private void drawAt(Graphics2D g, int icon, String text, int x, Rectangle room, BarStyle style)
+	{
+		if (icon > 0)
+		{
+			drawIcon(g, new Rectangle(x, room.y + (room.height - icon) / 2, icon, icon));
+		}
+		TextDrawer.draw(g, text, new Rectangle(x + lead(icon, text), room.y, 0, room.height), TextDrawer.Align.LEFT, style);
 	}
 
 	/** Screen edges as seen from this overlay, a pixel in for the text outline. */
@@ -324,26 +344,41 @@ public class BarOverlay extends Overlay
 		return client.getCanvasWidth() - 1 - getBounds().x;
 	}
 
-	/** Start is left or top. A vertical bar stacks its lines. */
-	private void drawInside(Graphics2D g, String text, Rectangle bar, TextPosition position, boolean horizontal,
-		int line, int lines, BarStyle style)
+	/** Start is left or top. An upright bar is narrow, so it stacks icon, number and time. */
+	private void drawInside(Graphics2D g, int icon, String number, String time, Rectangle bar, TextPosition position,
+		boolean horizontal, BarStyle style)
 	{
-		if (text.isEmpty())
+		if (icon == 0 && number.isEmpty() && time.isEmpty())
 		{
 			return;
 		}
 		if (horizontal)
 		{
+			String text = number.isEmpty() || time.isEmpty() ? number + time : number + "  " + time;
 			Rectangle room = new Rectangle(bar.x + INSET, bar.y, bar.width - 2 * INSET, bar.height);
-			draw(g, text, room, position == TextPosition.START ? TextDrawer.Align.LEFT
+			draw(g, icon, text, room, position == TextPosition.START ? TextDrawer.Align.LEFT
 				: position == TextPosition.END ? TextDrawer.Align.RIGHT : TextDrawer.Align.CENTRE, style);
 			return;
 		}
-		int height = g.getFontMetrics().getHeight();
-		int top = position == TextPosition.START ? bar.y + INSET
-			: position == TextPosition.END ? bar.y + bar.height - INSET - lines * height
-			: bar.y + (bar.height - lines * height) / 2;
-		draw(g, text, new Rectangle(bar.x, top + line * height, bar.width, height), TextDrawer.Align.CENTRE, style);
+		int line = g.getFontMetrics().getHeight();
+		int height = icon + (number.isEmpty() ? 0 : line) + (time.isEmpty() ? 0 : line);
+		int y = position == TextPosition.START ? bar.y + INSET
+			: position == TextPosition.END ? bar.y + bar.height - INSET - height
+			: bar.y + (bar.height - height) / 2;
+		if (icon > 0)
+		{
+			drawIcon(g, new Rectangle(bar.x + (bar.width - icon) / 2, y, icon, icon));
+			y += icon;
+		}
+		if (!number.isEmpty())
+		{
+			draw(g, 0, number, new Rectangle(bar.x, y, bar.width, line), TextDrawer.Align.CENTRE, style);
+			y += line;
+		}
+		if (!time.isEmpty())
+		{
+			draw(g, 0, time, new Rectangle(bar.x, y, bar.width, line), TextDrawer.Align.CENTRE, style);
+		}
 	}
 
 	private boolean isBankOpen()

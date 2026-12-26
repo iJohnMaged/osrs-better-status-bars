@@ -15,6 +15,7 @@ import static org.mockito.Mockito.when;
 import com.barwright.BarwrightConfig;
 import com.barwright.options.Arrangement;
 import com.barwright.options.BarDirection;
+import com.barwright.options.IconPosition;
 import com.barwright.vitals.BarType;
 import java.awt.Dimension;
 import java.awt.Point;
@@ -217,6 +218,9 @@ public class BarPlacementTest
 	@Test
 	public void leftAndTopEdgesStopWithTheBar()
 	{
+		when(config.hpIcon()).thenReturn(IconPosition.BEFORE);
+		Appearance outsideIcon = Fixtures.appearance(config);
+		when(store.get()).thenReturn(outsideIcon);
 		Rectangle managed = startDrag(new Point(300, 300));
 		Rectangle start = new Rectangle(managed);
 		for (int i = 0; i < 30; i++)

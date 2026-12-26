@@ -24,6 +24,7 @@ import static org.mockito.Mockito.when;
 import com.barwright.BarwrightConfig;
 import com.barwright.options.BarDirection;
 import com.barwright.options.ShowWhen;
+import com.barwright.options.TextMode;
 import com.barwright.options.TextPosition;
 import com.barwright.options.TimePosition;
 import com.barwright.vitals.BarType;
@@ -31,8 +32,10 @@ import com.barwright.vitals.HoverPreview;
 import com.barwright.vitals.PrayerTime;
 import com.barwright.vitals.Preview;
 import com.barwright.vitals.VitalsTracker;
+import java.awt.Color;
 import java.awt.Dimension;
 import java.awt.Graphics2D;
+import java.awt.Rectangle;
 import java.awt.image.BufferedImage;
 import java.util.Arrays;
 import java.util.HashMap;
@@ -100,6 +103,50 @@ public class BarOverlayTest
 				}
 			}
 		}
+	}
+
+	@Test
+	public void iconSitsRightBeforeTheNumber()
+	{
+		assertEquals("no room outside the bar", new Dimension(180, 20), overlay(BarType.HITPOINTS).render(g, 1000));
+
+		Rectangle beside = iconArea(TextMode.CURRENT_AND_MAX, BarDirection.RIGHT);
+		assertEquals("clear of the frame", 16, beside.height);
+		assertTrue("left of the middle: " + beside, beside.x > 40 && beside.x + beside.width < 90);
+
+		Rectangle alone = iconArea(TextMode.NONE, BarDirection.RIGHT);
+		assertEquals("takes the number's place", 90, alone.getCenterX(), 1);
+
+		Rectangle upright = iconArea(TextMode.CURRENT_AND_MAX, BarDirection.UP);
+		assertEquals("above the number", 16, upright.height);
+		assertTrue(upright.toString(), upright.y + upright.height <= 92);
+	}
+
+	private Rectangle iconArea(TextMode text, BarDirection direction)
+	{
+		BufferedImage icon = new BufferedImage(16, 16, BufferedImage.TYPE_INT_ARGB);
+		Graphics2D paint = icon.createGraphics();
+		paint.setColor(Color.MAGENTA);
+		paint.fillRect(0, 0, 16, 16);
+		when(sprites.get(anyInt(), anyInt())).thenReturn(icon);
+		when(config.hpText()).thenReturn(text);
+		when(config.hpDirection()).thenReturn(direction);
+		BufferedImage canvas = canvas();
+		overlay(BarType.HITPOINTS).render(canvas.createGraphics(), 1000);
+		Rectangle area = null;
+		for (int y = 0; y < canvas.getHeight(); y++)
+		{
+			for (int x = 0; x < canvas.getWidth(); x++)
+			{
+				if (canvas.getRGB(x, y) == Color.MAGENTA.getRGB())
+				{
+					Rectangle pixel = new Rectangle(x, y, 1, 1);
+					area = area == null ? pixel : area.union(pixel);
+				}
+			}
+		}
+		assertNotNull(area);
+		return area;
 	}
 
 	@Test

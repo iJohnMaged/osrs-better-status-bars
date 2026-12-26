@@ -18,6 +18,8 @@ import java.awt.Rectangle;
 class BarLayout
 {
 	static final int GAP = 4;
+	/** Between an icon and the number it belongs to. */
+	static final int NUMBER_ICON_GAP = 3;
 	private static final int MIN_ICON = 12;
 	private static final int MAX_ICON = 40;
 
@@ -27,7 +29,9 @@ class BarLayout
 	final Rectangle bar;
 	/** Null without an icon. */
 	final Rectangle icon;
-	/** Room for the number, or null when it is inside the bar or off. */
+	/** Size of an icon drawn as part of the number, or 0. */
+	final int numberIcon;
+	/** Room for the number, with its icon, or null when it is inside the bar or off. */
 	final Rectangle number;
 	/** Room for prayer time, or null when it is inside the bar, joined to the number or off. */
 	final Rectangle time;
@@ -40,8 +44,8 @@ class BarLayout
 	{
 		horizontal = settings.getDirection().isHorizontal();
 
-		int iconSize = settings.getIcon() == IconPosition.NONE ? 0
-			: Math.max(MIN_ICON, Math.min(MAX_ICON, thickness));
+		boolean iconOutside = settings.getIcon() == IconPosition.BEFORE || settings.getIcon() == IconPosition.AFTER;
+		int iconSize = iconOutside ? Math.max(MIN_ICON, Math.min(MAX_ICON, thickness)) : 0;
 		boolean iconBefore = settings.getIcon() == IconPosition.BEFORE;
 
 		boolean outside = settings.getTextPosition() == TextPosition.BEFORE || settings.getTextPosition() == TextPosition.AFTER;
@@ -52,10 +56,15 @@ class BarLayout
 		timeBefore = joined ? numberBefore : timePosition == TimePosition.BEFORE;
 
 		int textHeight = metrics.getHeight();
-		int numberWidth = hasNumber ? metrics.stringWidth(BarText.widestNumber(settings.getText())) : 0;
+		// Clear of the frame, and not towering over the number in a thick bar
+		numberIcon = settings.getIcon() == IconPosition.WITH_NUMBER
+			? Math.max(MIN_ICON, Math.min(textHeight * 3 / 2, thickness - 4)) : 0;
+		int numberHeight = Math.max(textHeight, numberIcon);
+		int numberWidth = hasNumber ? metrics.stringWidth(BarText.widestNumber(settings.getText()))
+			+ (numberIcon == 0 ? 0 : numberIcon + NUMBER_ICON_GAP) : 0;
 		int timeWidth = hasTime ? metrics.stringWidth(BarText.widestTime(timeFormat)) : 0;
 
-		int numberRoom = !hasNumber ? 0 : horizontal ? numberWidth : textHeight;
+		int numberRoom = !hasNumber ? 0 : horizontal ? numberWidth : numberHeight;
 		int timeRoom = !hasTime ? 0 : horizontal ? timeWidth : textHeight;
 
 		int before = room(iconBefore ? iconSize : 0) + room(numberBefore ? numberRoom : 0) + room(timeBefore ? timeRoom : 0);
@@ -64,7 +73,7 @@ class BarLayout
 		int cross = Math.max(thickness, iconSize);
 		if (horizontal)
 		{
-			cross = Math.max(cross, hasNumber || hasTime ? textHeight : 0);
+			cross = Math.max(cross, hasNumber ? numberHeight : hasTime ? textHeight : 0);
 		}
 		else
 		{
@@ -77,7 +86,7 @@ class BarLayout
 
 		int[] edge = {before, before + length};
 		icon = iconSize == 0 ? null : outward(edge, iconBefore, iconSize, iconSize, cross);
-		number = hasNumber ? outward(edge, numberBefore, numberRoom, horizontal ? textHeight : cross, cross) : null;
+		number = hasNumber ? outward(edge, numberBefore, numberRoom, horizontal ? numberHeight : cross, cross) : null;
 		time = hasTime ? outward(edge, timeBefore, timeRoom, horizontal ? textHeight : cross, cross) : null;
 	}
 

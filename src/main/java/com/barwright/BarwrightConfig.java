@@ -506,13 +506,13 @@ public interface BarwrightConfig extends Config
 	@ConfigItem(
 		keyName = "hpIcon",
 		name = "Icon",
-		description = "Show the game's icon beside the bar.",
+		description = "Show the game's icon beside the number or outside the bar. With no number, it takes the number's place.",
 		position = 36,
 		section = hpSection
 	)
 	default IconPosition hpIcon()
 	{
-		return IconPosition.BEFORE;
+		return IconPosition.WITH_NUMBER;
 	}
 
 	@Range(min = 0, max = 100)
@@ -689,13 +689,13 @@ public interface BarwrightConfig extends Config
 	@ConfigItem(
 		keyName = "prayerIcon",
 		name = "Icon",
-		description = "Show the game's icon beside the bar.",
+		description = "Show the game's icon beside the number or outside the bar. With no number, it takes the number's place.",
 		position = 50,
 		section = prayerSection
 	)
 	default IconPosition prayerIcon()
 	{
-		return IconPosition.BEFORE;
+		return IconPosition.WITH_NUMBER;
 	}
 
 	@Range(min = 0, max = 100)
@@ -910,13 +910,13 @@ public interface BarwrightConfig extends Config
 	@ConfigItem(
 		keyName = "runIcon",
 		name = "Icon",
-		description = "Show the game's icon beside the bar.",
+		description = "Show the game's icon beside the number or outside the bar. With no number, it takes the number's place.",
 		position = 67,
 		section = runSection
 	)
 	default IconPosition runIcon()
 	{
-		return IconPosition.BEFORE;
+		return IconPosition.WITH_NUMBER;
 	}
 
 	@Range(min = 0, max = 100)
@@ -1081,13 +1081,13 @@ public interface BarwrightConfig extends Config
 	@ConfigItem(
 		keyName = "specIcon",
 		name = "Icon",
-		description = "Show the game's icon beside the bar.",
+		description = "Show the game's icon beside the number or outside the bar. With no number, it takes the number's place.",
 		position = 80,
 		section = specSection
 	)
 	default IconPosition specIcon()
 	{
-		return IconPosition.BEFORE;
+		return IconPosition.WITH_NUMBER;
 	}
 
 	@Range(min = 0, max = 100)
