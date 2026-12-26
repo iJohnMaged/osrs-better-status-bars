@@ -1,14 +1,15 @@
 package com.barwright.ui;
 
 import com.barwright.BarwrightConfig;
+import com.barwright.theme.Theme;
 import com.google.gson.Gson;
-import com.google.gson.JsonElement;
-import com.google.gson.JsonObject;
 import com.google.gson.JsonParseException;
+import com.google.gson.stream.JsonReader;
 import java.awt.Color;
 import java.io.ByteArrayInputStream;
 import java.io.ByteArrayOutputStream;
 import java.io.IOException;
+import java.io.StringReader;
 import java.nio.charset.StandardCharsets;
 import java.util.Base64;
 import java.util.HashMap;
@@ -93,6 +94,9 @@ class SetupCodec
 			}
 		}
 
+		// The main theme cannot follow itself; it looks like the default then, so store that
+		values.remove("theme", Theme.SAME_AS_MAIN.name());
+
 		store.batch(() ->
 		{
 			for (String key : items.keySet())
@@ -128,19 +132,17 @@ class SetupCodec
 			throw new InvalidSetupException("This setup is too long to be real.");
 		}
 		Map<String, String> values = new HashMap<>();
-		try
+		try (JsonReader json = gson.newJsonReader(new StringReader(decode(trimmed))))
 		{
-			JsonObject json = gson.fromJson(decode(trimmed), JsonObject.class);
-			if (json != null)
+			// Read piece by piece: a setup is flat, so anything nested stops here however deep it goes
+			json.beginObject();
+			while (json.hasNext())
 			{
-				for (Map.Entry<String, JsonElement> e : json.entrySet())
-				{
-					// Anything but plain text throws one of the exceptions below
-					values.put(e.getKey(), e.getValue().getAsString());
-				}
+				values.put(json.nextName(), json.nextString());
 			}
+			json.endObject();
 		}
-		catch (IllegalStateException | UnsupportedOperationException | IllegalArgumentException | IOException | JsonParseException ignored)
+		catch (IllegalStateException | IllegalArgumentException | IOException ignored)
 		{
 			// Reported below
 			values.clear();

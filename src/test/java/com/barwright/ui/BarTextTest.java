@@ -34,6 +34,14 @@ public class BarTextTest
 	}
 
 	@Test
+	public void missingGoesDownWhenHealed()
+	{
+		assertEquals("-32", BarText.change(TextMode.MISSING, vital(45, 99), new Preview(77, 77, 0, false)));
+		assertEquals("stops at none missing", "-4", BarText.change(TextMode.MISSING, vital(95, 99), new Preview(121, 121, 0, false)));
+		assertEquals("+5", BarText.change(TextMode.MISSING, vital(45, 99), new Preview(40, 40, 0, false)));
+	}
+
+	@Test
 	public void times()
 	{
 		assertEquals("1:23", BarText.time(TimeFormat.CLOCK, true, time(83_400, true), null));

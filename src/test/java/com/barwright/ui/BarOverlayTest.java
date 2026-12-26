@@ -13,7 +13,10 @@ import static org.junit.Assert.assertNotNull;
 import static org.junit.Assert.assertNull;
 import static org.junit.Assert.assertTrue;
 import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.AdditionalAnswers.delegatesTo;
 import static org.mockito.ArgumentMatchers.anyInt;
+import static org.mockito.ArgumentMatchers.anyString;
+import static org.mockito.Mockito.doAnswer;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
@@ -31,7 +34,10 @@ import com.barwright.vitals.VitalsTracker;
 import java.awt.Dimension;
 import java.awt.Graphics2D;
 import java.awt.image.BufferedImage;
+import java.util.Arrays;
+import java.util.HashMap;
 import java.util.HashSet;
+import java.util.Map;
 import java.util.Set;
 import net.runelite.api.Client;
 import net.runelite.api.gameval.InterfaceID;
@@ -53,6 +59,7 @@ public class BarOverlayTest
 	@Before
 	public void before()
 	{
+		when(client.getCanvasWidth()).thenReturn(400);
 		when(tracker.get(any())).thenReturn(vital(45, 99));
 		when(tracker.prayerTime()).thenReturn(time(83_400, false));
 		when(tracker.prayerTimeAt(anyInt())).thenReturn(time(310_000, false));
@@ -170,6 +177,51 @@ public class BarOverlayTest
 		when(hover.get(BarType.PRAYER)).thenReturn(new Preview(76, 76, 0, false));
 		overlay(BarType.PRAYER).render(g, 1000);
 		verify(tracker).prayerTimeAt(76);
+	}
+
+	/** Every text drawn, with where it starts and ends on screen. */
+	private Map<String, int[]> texts(BarOverlay overlay)
+	{
+		Map<String, int[]> drawn = new HashMap<>();
+		Graphics2D spy = mock(Graphics2D.class, delegatesTo(g));
+		doAnswer(i ->
+		{
+			String text = i.getArgument(0);
+			int x = overlay.getBounds().x + (int) i.getArgument(1);
+			int[] ends = {x, x + g.getFontMetrics().stringWidth(text)};
+			// Outline passes come first, so the text itself is what stays
+			drawn.put(text, ends);
+			return null;
+		}).when(spy).drawString(anyString(), anyInt(), anyInt());
+		overlay.render(spy, 1000);
+		return drawn;
+	}
+
+	@Test
+	public void outsideNumberAndTimeStayApartAndOnScreenDuringAPreview()
+	{
+		when(hover.get(BarType.PRAYER)).thenReturn(new Preview(59, 71, 0, true));
+		for (TextPosition side : new TextPosition[]{TextPosition.BEFORE, TextPosition.AFTER})
+		{
+			when(config.prayerTextPosition()).thenReturn(side);
+			for (TimePosition time : new TimePosition[]{TimePosition.WITH_NUMBER, TimePosition.valueOf(side.name())})
+			{
+				when(config.timePosition()).thenReturn(time);
+				int width = overlay(BarType.PRAYER).render(g, 1000).width;
+				for (int x : new int[]{0, 40, 400 - width})
+				{
+					BarOverlay overlay = overlay(BarType.PRAYER);
+					overlay.getBounds().setLocation(x, 0);
+					Map<String, int[]> texts = texts(overlay);
+					assertEquals(texts.keySet().toString(), 2, texts.size());
+					int[] number = texts.get("45 / 99 +14 +12 max");
+					int[] left = texts.get("~1:23 > 5:10");
+					String name = side + " " + time + " at " + x + " " + Arrays.toString(number) + Arrays.toString(left);
+					assertTrue(name, number[1] < left[0] || left[1] < number[0]);
+					assertTrue(name, Math.min(number[0], left[0]) >= 0 && Math.max(number[1], left[1]) <= 400);
+				}
+			}
+		}
 	}
 
 	@Test

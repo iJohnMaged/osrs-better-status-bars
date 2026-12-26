@@ -32,6 +32,8 @@ public class BarOverlay extends Overlay
 	private static final Color REGEN_COLOR = new Color(255, 255, 255, 170);
 	private static final int WARNING_PERIOD = 900;
 	private static final int INSET = 4;
+	/** No text beside this one. */
+	private static final int NOTHING = Integer.MIN_VALUE;
 
 	private final BarType type;
 	private final Client client;
@@ -49,6 +51,9 @@ public class BarOverlay extends Overlay
 	private BarLayout resizeLayout;
 	private Dimension resizeKey;
 	private Appearance.Bar resizeBar;
+
+	/** The drag of an edge going on now, or null. Swing thread only, like RuneLite's own handling of it. */
+	private EdgeDrag edgeDrag;
 
 	public BarOverlay(BarType type, Client client, VitalsTracker tracker, HoverPreview hover,
 		AppearanceStore store, SpriteCache sprites, DragKey dragKey)
@@ -69,9 +74,14 @@ public class BarOverlay extends Overlay
 		setMinimumSize(8);
 	}
 
-	/** Also the key RuneLite saves this bar's position under, so it must not change. */
 	@Override
 	public String getName()
+	{
+		return nameOf(type);
+	}
+
+	/** Also the key RuneLite saves a bar's position under, so it must not change. */
+	static String nameOf(BarType type)
 	{
 		return "Barwright_" + type.name();
 	}
@@ -222,9 +232,12 @@ public class BarOverlay extends Overlay
 		TextPosition timeAt = look.timePosition == TimePosition.WITH_NUMBER ? numberAt
 			: TextPosition.valueOf(look.timePosition.name());
 
+		int numberEnd = NOTHING;
 		if (layout.number != null)
 		{
-			drawOutside(g, number, layout.number, horizontal, layout.numberBefore, style);
+			int timeWidth = horizontal && layout.time != null && layout.timeBefore == layout.numberBefore && !timeText.isEmpty()
+				? g.getFontMetrics().stringWidth(timeText) + BarLayout.GAP : 0;
+			numberEnd = drawOutside(g, number, layout.number, horizontal, layout.numberBefore, NOTHING, timeWidth, style);
 			number = "";
 		}
 		else if (numberAt == TextPosition.BEFORE || numberAt == TextPosition.AFTER)
@@ -234,7 +247,9 @@ public class BarOverlay extends Overlay
 		}
 		if (layout.time != null)
 		{
-			drawOutside(g, timeText, layout.time, horizontal, layout.timeBefore, style);
+			// A previewed number can need more than its room: start past it
+			boolean sameSide = horizontal && layout.number != null && layout.timeBefore == layout.numberBefore;
+			drawOutside(g, timeText, layout.time, horizontal, layout.timeBefore, sameSide ? numberEnd : NOTHING, 0, style);
 			timeText = "";
 		}
 
@@ -255,18 +270,63 @@ public class BarOverlay extends Overlay
 		drawInside(g, timeText, layout.bar, timeAt, horizontal, 0, 1, style);
 	}
 
-	private static void drawOutside(Graphics2D g, String text, Rectangle room, boolean horizontal, boolean before, BarStyle style)
+	/**
+	 * @param from where the text next to it on the same side ended, or NOTHING
+	 * @param more width still to come beyond this text, to be kept on screen as well
+	 * @return where this text ended, seen from the bar
+	 */
+	private int drawOutside(Graphics2D g, String text, Rectangle room, boolean horizontal, boolean before,
+		int from, int more, BarStyle style)
 	{
-		if (!text.isEmpty())
+		if (text.isEmpty())
 		{
-			TextDrawer.Align align = !horizontal ? TextDrawer.Align.CENTRE
-				: before ? TextDrawer.Align.RIGHT : TextDrawer.Align.LEFT;
-			TextDrawer.draw(g, text, room, align, style);
+			return NOTHING;
 		}
+		if (!horizontal)
+		{
+			draw(g, text, room, TextDrawer.Align.CENTRE, style);
+			return NOTHING;
+		}
+		int width = g.getFontMetrics().stringWidth(text);
+		int x;
+		if (before)
+		{
+			int right = from == NOTHING ? room.x + room.width : Math.min(room.x + room.width, from - BarLayout.GAP);
+			x = Math.max(right - width, screenLeft() + more);
+		}
+		else
+		{
+			int left = from == NOTHING ? room.x : Math.max(room.x, from + BarLayout.GAP);
+			x = Math.min(left, screenRight() - width - more);
+		}
+		TextDrawer.draw(g, text, new Rectangle(x, room.y, width, room.height), TextDrawer.Align.LEFT, style);
+		return before ? x : x + width;
+	}
+
+	/** Moves text that would run off the screen back onto it. */
+	private void draw(Graphics2D g, String text, Rectangle room, TextDrawer.Align align, BarStyle style)
+	{
+		int width = g.getFontMetrics().stringWidth(text);
+		int x = align == TextDrawer.Align.LEFT ? room.x
+			: align == TextDrawer.Align.RIGHT ? room.x + room.width - width
+			: room.x + (room.width - width) / 2;
+		x = Math.max(Math.min(x, screenRight() - width), screenLeft());
+		TextDrawer.draw(g, text, new Rectangle(x, room.y, width, room.height), TextDrawer.Align.LEFT, style);
+	}
+
+	/** Screen edges as seen from this overlay, a pixel in for the text outline. */
+	private int screenLeft()
+	{
+		return 1 - getBounds().x;
+	}
+
+	private int screenRight()
+	{
+		return client.getCanvasWidth() - 1 - getBounds().x;
 	}
 
 	/** Start is left or top. A vertical bar stacks its lines. */
-	private static void drawInside(Graphics2D g, String text, Rectangle bar, TextPosition position, boolean horizontal,
+	private void drawInside(Graphics2D g, String text, Rectangle bar, TextPosition position, boolean horizontal,
 		int line, int lines, BarStyle style)
 	{
 		if (text.isEmpty())
@@ -276,7 +336,7 @@ public class BarOverlay extends Overlay
 		if (horizontal)
 		{
 			Rectangle room = new Rectangle(bar.x + INSET, bar.y, bar.width - 2 * INSET, bar.height);
-			TextDrawer.draw(g, text, room, position == TextPosition.START ? TextDrawer.Align.LEFT
+			draw(g, text, room, position == TextPosition.START ? TextDrawer.Align.LEFT
 				: position == TextPosition.END ? TextDrawer.Align.RIGHT : TextDrawer.Align.CENTRE, style);
 			return;
 		}
@@ -284,7 +344,7 @@ public class BarOverlay extends Overlay
 		int top = position == TextPosition.START ? bar.y + INSET
 			: position == TextPosition.END ? bar.y + bar.height - INSET - lines * height
 			: bar.y + (bar.height - lines * height) / 2;
-		TextDrawer.draw(g, text, new Rectangle(bar.x, top + line * height, bar.width, height), TextDrawer.Align.CENTRE, style);
+		draw(g, text, new Rectangle(bar.x, top + line * height, bar.width, height), TextDrawer.Align.CENTRE, style);
 	}
 
 	private boolean isBankOpen()
@@ -304,13 +364,64 @@ public class BarOverlay extends Overlay
 		}
 		if (resizeLayout == null || resizeBar != bar || !dragged.equals(resizeKey))
 		{
-			Dimension resized = bar.layout.resized(dragged, bar.settings);
-			resizeLayout = new BarLayout(bar.settings, type == BarType.PRAYER && look.timeShow ? look.timePosition : null,
-				look.timeFormat, TextDrawer.metrics(bar.font), resized.width, resized.height);
+			resizeLayout = resized(look, bar, dragged);
 			resizeKey = new Dimension(dragged);
 			resizeBar = bar;
 		}
 		return resizeLayout;
+	}
+
+	private BarLayout resized(Appearance look, Appearance.Bar bar, Dimension target)
+	{
+		Dimension size = bar.layout.resized(target, bar.settings);
+		return new BarLayout(bar.settings, type == BarType.PRAYER && look.timeShow ? look.timePosition : null,
+			look.timeFormat, TextDrawer.metrics(bar.font), size.width, size.height);
+	}
+
+	/** RuneLite calls this for every step of an edge drag, and moves the preferred location right after. */
+	@Override
+	public void setPreferredSize(Dimension size)
+	{
+		if (size == null)
+		{
+			edgeDrag = null;
+		}
+		else if (dragKey.isHeld())
+		{
+			Appearance look = store.get();
+			Appearance.Bar bar = look.bar(type);
+			if (edgeDrag == null)
+			{
+				boolean pinned = getPreferredLocation() == null;
+				if (pinned)
+				{
+					// A bar in the starting layout has to stay where it is, or it would be centred again
+					setPreferredLocation(getBounds().getLocation());
+				}
+				edgeDrag = new EdgeDrag(getPreferredLocation(), bar.layout.size, pinned);
+			}
+			edgeDrag.step(getPreferredLocation(), size, resized(look, bar, size).size);
+		}
+		super.setPreferredSize(size);
+	}
+
+	/**
+	 * Settles the location at the end of an edge drag.
+	 *
+	 * @return the size the bar ended up with if it left the starting layout by this, else null
+	 */
+	Dimension finishEdgeDrag()
+	{
+		EdgeDrag drag = edgeDrag;
+		Dimension target = getPreferredSize();
+		if (drag == null || target == null || getPreferredLocation() == null)
+		{
+			return null;
+		}
+		Appearance look = store.get();
+		Dimension size = resized(look, look.bar(type), target).size;
+		drag.finish(getPreferredLocation(), size);
+		return drag.pinned ? size : null;
 	}
 
 	private static double clamp(double v)

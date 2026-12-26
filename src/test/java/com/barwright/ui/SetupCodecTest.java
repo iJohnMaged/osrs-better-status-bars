@@ -114,6 +114,22 @@ public class SetupCodecTest
 		assertEquals(before, stored);
 	}
 
+	@Test
+	public void deepNestingIsRejectedWithoutOverflowingTheStack()
+	{
+		rejects("objects", SetupCodec.encode("{\"theme\":".repeat(5_000)));
+		rejects("arrays", SetupCodec.encode("{\"theme\":" + "[".repeat(50_000)));
+		rejects("in a font", SetupCodec.encode("{\"font\":\"{'x':" + "[".repeat(50_000) + "\"}"));
+	}
+
+	@Test
+	public void mainThemeCannotFollowItself() throws Exception
+	{
+		codec.paste(SetupCodec.encode("{\"theme\":\"SAME_AS_MAIN\",\"hpTheme\":\"SAME_AS_MAIN\"}"));
+		assertEquals(null, stored.get("theme"));
+		assertEquals("SAME_AS_MAIN", stored.get("hpTheme"));
+	}
+
 	private void rejects(String text)
 	{
 		rejects(text, text);

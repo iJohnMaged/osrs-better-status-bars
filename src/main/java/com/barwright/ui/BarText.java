@@ -27,7 +27,7 @@ final class BarText
 			case PERCENT:
 				return percent(vital.getCurrent(), vital.getMax()) + "%";
 			case MISSING:
-				return Integer.toString(Math.max(0, vital.getMax() - vital.getCurrent()));
+				return Integer.toString(shown(mode, vital.getCurrent(), vital.getMax()));
 			default:
 				return "";
 		}
@@ -36,21 +36,34 @@ final class BarText
 	/** Such as "+20", "+14 +12" for a delayed second heal or "+30 max"; empty for no change. */
 	static String change(TextMode mode, Vital vital, Preview preview)
 	{
-		boolean percent = mode == TextMode.PERCENT;
-		String now = signed(vital.getCurrent(), preview.getAfter(), vital.getMax(), percent);
-		String later = signed(preview.getAfter(), preview.getAfterDelayed(), vital.getMax(), percent);
+		String now = signed(mode, vital.getCurrent(), preview.getAfter(), vital.getMax());
+		String later = signed(mode, preview.getAfter(), preview.getAfterDelayed(), vital.getMax());
 		String text = now.isEmpty() || later.isEmpty() ? now + later : now + " " + later;
 		return preview.isUpTo() && !text.isEmpty() ? text + " max" : text;
 	}
 
-	private static String signed(int from, int to, int max, boolean percent)
+	private static String signed(TextMode mode, int from, int to, int max)
 	{
-		int change = percent ? percent(to, max) - percent(from, max) : to - from;
+		int change = shown(mode, to, max) - shown(mode, from, max);
 		if (change == 0)
 		{
 			return "";
 		}
-		return (change > 0 ? "+" : "") + change + (percent ? "%" : "");
+		return (change > 0 ? "+" : "") + change + (mode == TextMode.PERCENT ? "%" : "");
+	}
+
+	/** The number a mode shows for a reading, so that a change always adds up with it. */
+	private static int shown(TextMode mode, int value, int max)
+	{
+		switch (mode)
+		{
+			case PERCENT:
+				return percent(value, max);
+			case MISSING:
+				return Math.max(0, max - value);
+			default:
+				return value;
+		}
 	}
 
 	private static int percent(int value, int max)
