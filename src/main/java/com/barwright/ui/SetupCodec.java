@@ -29,7 +29,7 @@ import net.runelite.client.config.Range;
 class SetupCodec
 {
 	/** Changes when old setups can no longer be read. */
-	static final String PREFIX = "barwright1:";
+	static final String PREFIX = "betterstatusbars1:";
 
 	private static final int MAX_TEXT = 20_000;
 	private static final int MAX_JSON = 60_000;
@@ -125,7 +125,7 @@ class SetupCodec
 		String trimmed = text == null ? "" : text.trim();
 		if (!trimmed.startsWith(PREFIX))
 		{
-			throw new InvalidSetupException("The clipboard does not hold a Barwright setup.");
+			throw new InvalidSetupException("The clipboard does not hold a Better Status Bars setup.");
 		}
 		if (trimmed.length() > MAX_TEXT)
 		{

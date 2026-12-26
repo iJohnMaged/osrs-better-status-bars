@@ -25,6 +25,7 @@ import net.runelite.client.config.Units;
 @ConfigGroup(BarwrightConfig.GROUP)
 public interface BarwrightConfig extends Config
 {
+	/** The plugin's first name. Kept, as renaming it would lose everyone's saved settings. */
 	String GROUP = "barwright";
 
 	@ConfigItem(
@@ -61,7 +62,7 @@ public interface BarwrightConfig extends Config
 	@ConfigItem(
 		keyName = "theme",
 		name = "Theme",
-		description = "The look of every bar. Bars can pick their own theme in their section. The Barwright side panel shows them all. 'Same as main theme' means Clean Flat here.",
+		description = "The look of every bar. Bars can pick their own theme in their section. The Better Status Bars side panel shows them all. 'Same as main theme' means Clean Flat here.",
 		position = 1,
 		section = lookSection
 	)

@@ -61,7 +61,7 @@ public class BarwrightPanel extends PluginPanel
 		c.fill = GridBagConstraints.HORIZONTAL;
 		c.insets = new Insets(0, 0, 8, 0);
 
-		JLabel title = new JLabel("Barwright");
+		JLabel title = new JLabel("Better Status Bars");
 		title.setFont(FontManager.getRunescapeBoldFont());
 		title.setForeground(Color.WHITE);
 		add(title, c);
@@ -105,7 +105,7 @@ public class BarwrightPanel extends PluginPanel
 			placement.resetPositions();
 			say("Bars are back in the starting layout.", false);
 		}));
-		tools.add(button("Reset all", "Set every Barwright setting back to default.", this::resetAll));
+		tools.add(button("Reset all", "Set every Better Status Bars setting back to default.", this::resetAll));
 		return tools;
 	}
 
@@ -177,7 +177,7 @@ public class BarwrightPanel extends PluginPanel
 		}
 		catch (UnsupportedFlavorException | IOException e)
 		{
-			say("The clipboard does not hold a Barwright setup.", true);
+			say("The clipboard does not hold a Better Status Bars setup.", true);
 			return;
 		}
 		catch (IllegalStateException e)
@@ -185,7 +185,7 @@ public class BarwrightPanel extends PluginPanel
 			say("The clipboard is busy. Try again.", true);
 			return;
 		}
-		if (!confirm("Replace all your Barwright settings with the copied setup?"))
+		if (!confirm("Replace all your Better Status Bars settings with the copied setup?"))
 		{
 			return;
 		}
@@ -203,7 +203,7 @@ public class BarwrightPanel extends PluginPanel
 
 	private void resetAll()
 	{
-		if (confirm("Set every Barwright setting back to default? This cannot be undone."))
+		if (confirm("Set every Better Status Bars setting back to default? This cannot be undone."))
 		{
 			setups.resetAll();
 			placement.resetPositions();
@@ -214,7 +214,7 @@ public class BarwrightPanel extends PluginPanel
 
 	private boolean confirm(String question)
 	{
-		return JOptionPane.showConfirmDialog(SwingUtilities.getWindowAncestor(this), question, "Barwright",
+		return JOptionPane.showConfirmDialog(SwingUtilities.getWindowAncestor(this), question, "Better Status Bars",
 			JOptionPane.OK_CANCEL_OPTION) == JOptionPane.OK_OPTION;
 	}
 

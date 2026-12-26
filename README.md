@@ -1,4 +1,4 @@
-# Barwright
+# Better Status Bars
 
 Status bars for hitpoints, prayer, run energy and special attack that you can put anywhere,
 in 50 themes. The prayer bar shows how long your prayer will last, and hovering food or a
@@ -13,7 +13,7 @@ potion shows what it would do before you use it.
 
 ## Themes
 
-Open the Barwright side panel to see every theme and click one to use it, for all bars or
+Open the Better Status Bars side panel to see every theme and click one to use it, for all bars or
 for a single one. Fill, frame, shape, font and colours can each be changed on top of a theme.
 **Copy setup** and **Paste setup** share your settings as a line of text.
 
