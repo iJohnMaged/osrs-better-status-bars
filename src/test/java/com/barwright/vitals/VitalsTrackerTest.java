@@ -7,13 +7,18 @@ import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.when;
 import java.util.Arrays;
 import java.util.Collections;
+import net.runelite.api.Actor;
 import net.runelite.api.GameState;
+import net.runelite.api.Hitsplat;
+import net.runelite.api.HitsplatID;
 import net.runelite.api.Item;
 import net.runelite.api.ItemContainer;
+import net.runelite.api.Player;
 import net.runelite.api.Prayer;
 import net.runelite.api.Skill;
 import net.runelite.api.events.GameStateChanged;
 import net.runelite.api.events.GameTick;
+import net.runelite.api.events.HitsplatApplied;
 import net.runelite.api.events.ItemContainerChanged;
 import net.runelite.api.events.VarbitChanged;
 import net.runelite.api.gameval.InventoryID;
@@ -146,12 +151,30 @@ public class VitalsTrackerTest
 		assertEquals(Condition.NONE, tracker.get(BarType.HITPOINTS).getCondition());
 	}
 
+	private void hit(Actor actor, int type, int amount)
+	{
+		Hitsplat hitsplat = mock(Hitsplat.class);
+		when(hitsplat.getHitsplatType()).thenReturn(type);
+		when(hitsplat.getAmount()).thenReturn(amount);
+		HitsplatApplied event = new HitsplatApplied();
+		event.setActor(actor);
+		event.setHitsplat(hitsplat);
+		tracker.onHitsplatApplied(event);
+	}
+
 	@Test
 	public void hitpointsInUseForTenSecondsAfterDamage()
 	{
+		Player me = mock(Player.class);
+		when(game.client.getLocalPlayer()).thenReturn(me);
+		hit(mock(Player.class), HitsplatID.DAMAGE_ME, 20);
+		hit(me, HitsplatID.HEAL, 20);
+		hit(me, HitsplatID.BLOCK_ME, 0);
 		tick();
 		assertFalse(tracker.get(BarType.HITPOINTS).isActive());
-		game.level(Skill.HITPOINTS, 70, 99);
+
+		// Counts even when food in the same tick hides it
+		hit(me, HitsplatID.DAMAGE_ME, 20);
 		tick();
 		assertTrue(tracker.get(BarType.HITPOINTS).isActive());
 		ticks(VitalsTracker.HURT_TICKS - 1);
@@ -161,13 +184,34 @@ public class VitalsTrackerTest
 	}
 
 	@Test
-	public void fadingBoostIsNotDamage()
+	public void prayersChangedWithoutAnEventAreNoticed()
 	{
-		game.level(Skill.HITPOINTS, 110, 99);
+		game.varbits.put(Prayer.PIETY.getVarbit(), 1);
 		tick();
-		game.level(Skill.HITPOINTS, 109, 99);
+		assertEquals(Collections.singletonList(Prayer.PIETY), tracker.activePrayers());
+		assertTrue(tracker.prayerTime().isDraining());
+		login();
+		assertTrue(tracker.activePrayers().isEmpty());
+		assertFalse(tracker.prayerTime().isDraining());
+	}
+
+	@Test
+	public void timeStaysUpWhileFlicking()
+	{
+		pray(Prayer.PIETY, true);
 		tick();
-		assertFalse(tracker.get(BarType.HITPOINTS).isActive());
+		PrayerTime before = tracker.prayerTime();
+		game.serverVarbits.put(Prayer.PIETY.getVarbit(), 1);
+		pray(Prayer.PIETY, false);
+		assertEquals(before, tracker.prayerTime());
+		assertTrue(tracker.prayerTimeAt(60).getMillis() > before.getMillis());
+
+		// The click was late: the server still has it on after this tick
+		tick();
+		assertTrue(tracker.prayerTime().isDraining());
+		game.serverVarbits.put(Prayer.PIETY.getVarbit(), 0);
+		tick();
+		assertFalse(tracker.prayerTime().isDraining());
 	}
 
 	@Test
@@ -197,40 +241,38 @@ public class VitalsTrackerTest
 		assertEquals(50 * 90 / 24d, tracker.prayerTime().getTicks(), 3);
 	}
 
-	/** How far the estimate moves over one tick, once a drained point has made it exact. */
+	/** How far the estimate moves over two ticks, once a drained point has made it exact. */
 	private int estimateAfter(Runnable withinTick)
 	{
-		pray(Prayer.PIETY, true);
+		pray(Prayer.PROTECT_FROM_MELEE, true);
 		tick();
-		// 24 a tick against 60: a point is gone after the second or third
-		ticks(2);
 		game.level(Skill.PRAYER, 49, 70);
 		tick();
 		assertTrue(tracker.prayerTime().isExact());
 		int before = tracker.prayerTime().getTicks();
 		withinTick.run();
-		tick();
+		ticks(2);
 		return before - tracker.prayerTime().getTicks();
 	}
 
 	@Test
-	public void flickingIsFree()
+	public void aFlickFreesOneTick()
 	{
-		assertEquals(0, estimateAfter(() ->
+		assertEquals(1, estimateAfter(() ->
 		{
-			pray(Prayer.PIETY, false);
+			pray(Prayer.PROTECT_FROM_MELEE, false);
 			cycle += 5;
-			pray(Prayer.PIETY, true);
+			pray(Prayer.PROTECT_FROM_MELEE, true);
 		}));
 	}
 
 	@Test
 	public void swappingIsNotAFlick()
 	{
-		assertEquals(1, estimateAfter(() ->
+		assertEquals(2, estimateAfter(() ->
 		{
-			pray(Prayer.PIETY, false);
-			pray(Prayer.RIGOUR, true);
+			pray(Prayer.PROTECT_FROM_MELEE, false);
+			pray(Prayer.PROTECT_FROM_MAGIC, true);
 		}));
 	}
 

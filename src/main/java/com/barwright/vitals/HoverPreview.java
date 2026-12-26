@@ -115,11 +115,61 @@ public class HoverPreview
 			return;
 		}
 		StatChange[] changes = effect.calculate(client).getStatChanges();
+		put(BarType.RUN_ENERGY, Stats.RUN_ENERGY, changes, client.getEnergy() / 100, 100);
+		if (PrayerDrain.inLastManStanding(client::getVarbitValue)
+			&& itemId != ItemID.BR_SHARK && itemId != ItemID.BR_TBWT_COOKED_KARAMBWAN)
+		{
+			calculateLastManStanding();
+			return;
+		}
 		put(BarType.HITPOINTS, Stats.HITPOINTS, changes,
 			client.getBoostedSkillLevel(Skill.HITPOINTS), VitalsTracker.maxLevel(client, Skill.HITPOINTS));
 		put(BarType.PRAYER, Stats.PRAYER, changes,
 			client.getBoostedSkillLevel(Skill.PRAYER), VitalsTracker.maxLevel(client, Skill.PRAYER));
-		put(BarType.RUN_ENERGY, Stats.RUN_ENERGY, changes, client.getEnergy() / 100, 100);
+	}
+
+	/**
+	 * RuneLite works out shares of a level from the account's own, but everyone is level 99 here.
+	 * Only the minigame's supplies exist in it; nothing is shown for anything else.
+	 */
+	private void calculateLastManStanding()
+	{
+		int hitpoints = client.getBoostedSkillLevel(Skill.HITPOINTS);
+		int prayer = client.getBoostedSkillLevel(Skill.PRAYER);
+		switch (itemId)
+		{
+			case ItemID.BR_1DOSEPOTIONOFSARADOMIN:
+			case ItemID.BR_2DOSEPOTIONOFSARADOMIN:
+			case ItemID.BR_3DOSEPOTIONOFSARADOMIN:
+			case ItemID.BR_4DOSEPOTIONOFSARADOMIN:
+				// 15% + 2, and as much past the level
+				put(BarType.HITPOINTS, hitpoints, 16, 99 + 16);
+				break;
+			case ItemID.BR_ANGLERFISH:
+				put(BarType.HITPOINTS, hitpoints, 22, 99 + 22);
+				break;
+			case ItemID.BR_1DOSE2RESTORE:
+			case ItemID.BR_2DOSE2RESTORE:
+			case ItemID.BR_3DOSE2RESTORE:
+			case ItemID.BR_4DOSE2RESTORE:
+				// 25% + 8
+				put(BarType.PRAYER, prayer, 32, 99);
+				break;
+			case ItemID.BR_SANFEW_SALVE_1_DOSE:
+			case ItemID.BR_SANFEW_SALVE_2_DOSE:
+			case ItemID.BR_SANFEW_SALVE_3_DOSE:
+			case ItemID.BR_SANFEW_SALVE_4_DOSE:
+				// 30% + 4
+				put(BarType.PRAYER, prayer, 33, 99);
+				break;
+			default:
+		}
+	}
+
+	private void put(BarType type, int current, int amount, int cap)
+	{
+		int after = Math.max(current, Math.min(cap, current + amount));
+		previews.put(type, new Preview(after, after, amount - (after - current), false));
 	}
 
 	/**

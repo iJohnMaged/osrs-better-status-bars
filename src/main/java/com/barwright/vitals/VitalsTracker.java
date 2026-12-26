@@ -10,12 +10,14 @@ import javax.inject.Inject;
 import javax.inject.Singleton;
 import net.runelite.api.Client;
 import net.runelite.api.GameState;
+import net.runelite.api.HitsplatID;
 import net.runelite.api.Item;
 import net.runelite.api.ItemContainer;
 import net.runelite.api.Prayer;
 import net.runelite.api.Skill;
 import net.runelite.api.events.GameStateChanged;
 import net.runelite.api.events.GameTick;
+import net.runelite.api.events.HitsplatApplied;
 import net.runelite.api.events.ItemContainerChanged;
 import net.runelite.api.events.VarbitChanged;
 import net.runelite.api.gameval.InventoryID;
@@ -69,6 +71,19 @@ public class VitalsTracker
 		ItemID.SKILLCAPE_MAX_DIZANAS,
 		ItemID.SKILLCAPE_MAX_DIZANAS_TROUVER);
 
+	/** Hitsplats that are not lost hitpoints. */
+	private static final Set<Integer> HARMLESS_HITSPLATS = ImmutableSet.of(
+		HitsplatID.HEAL,
+		HitsplatID.DISEASE,
+		HitsplatID.DISEASE_BLOCKED,
+		HitsplatID.CYAN_UP,
+		HitsplatID.CYAN_DOWN,
+		HitsplatID.CORRUPTION,
+		HitsplatID.PRAYER_DRAIN,
+		HitsplatID.SANITY_DRAIN,
+		HitsplatID.SANITY_RESTORE,
+		HitsplatID.DOOM);
+
 	private final Client client;
 	private final ItemManager itemManager;
 	private final LongSupplier nanoTime;
@@ -93,7 +108,6 @@ public class VitalsTracker
 
 	private int lastHitpoints = -1;
 	private int lastSpecial = -1;
-	private int lastPrayer = -1;
 	private int ticksSinceHurt = HURT_TICKS;
 	private long tickNanos;
 
@@ -127,9 +141,10 @@ public class VitalsTracker
 	private void forget()
 	{
 		clock.reset();
+		prayers = Collections.emptyList();
+		drainEffect = 0;
 		lastHitpoints = -1;
 		lastSpecial = -1;
-		lastPrayer = -1;
 		ticksSinceHurt = HURT_TICKS;
 		flicked = false;
 		allOffCycle = -1;
@@ -280,6 +295,17 @@ public class VitalsTracker
 	}
 
 	@Subscribe
+	public void onHitsplatApplied(HitsplatApplied event)
+	{
+		if (event.getActor() == client.getLocalPlayer() && event.getHitsplat().getAmount() > 0
+			&& !HARMLESS_HITSPLATS.contains(event.getHitsplat().getHitsplatType()))
+		{
+			// Hitsplats come before the tick event, which counts one
+			ticksSinceHurt = -1;
+		}
+	}
+
+	@Subscribe
 	public void onGameTick(GameTick event)
 	{
 		tickNanos = nanoTime.getAsLong();
@@ -291,19 +317,17 @@ public class VitalsTracker
 
 	private void tickPrayer()
 	{
-		int points = client.getBoostedSkillLevel(Skill.PRAYER);
-		int level = maxLevel(Skill.PRAYER);
+		// Not every change of the variables comes with an event
+		readPrayers();
 		clock.tick(PrayerClock.Tick.builder()
-			.points(points)
-			.level(level)
+			.points(client.getBoostedSkillLevel(Skill.PRAYER))
+			.level(maxLevel(Skill.PRAYER))
 			.effect(PrayerDrain.effect(PrayerDrain.active(client::getServerVarbitValue)))
 			.resistance(Math.max(1, 60 + 2 * prayerBonus))
 			.flicked(flicked)
 			.regenLeft(client.getVarbitValue(VarbitID.PRAYER_REGENERATION_POTION_TIMER))
-			.restoredByScenery(points > lastPrayer && points >= level && !inventoryChanged)
-			.mayHaveDrunk(inventoryChanged)
+			.inventoryChanged(inventoryChanged)
 			.build(), tickNanos);
-		lastPrayer = points;
 		flicked = false;
 		allOffCycle = prayers.isEmpty() ? client.getGameCycle() : -1;
 	}
@@ -326,12 +350,11 @@ public class VitalsTracker
 				hitpointRegen.seen(period);
 			}
 		}
-		boolean boostFading = change == -1 && lastHitpoints > max;
-		if (boostFading)
+		if (change == -1 && lastHitpoints > max)
 		{
 			hitpointRegen.seen(period);
 		}
-		ticksSinceHurt = change < 0 && !boostFading ? 0 : Math.min(HURT_TICKS, ticksSinceHurt + 1);
+		ticksSinceHurt = Math.min(HURT_TICKS, ticksSinceHurt + 1);
 		lastHitpoints = current;
 	}
 

@@ -12,6 +12,10 @@ import lombok.Value;
  * taken off. The first tick after prayers come on is free. The counter itself is never sent to
  * the client, so this keeps the range it must be in. The range starts one point wide and
  * shrinks to about one tick when a drained point is seen.
+ *
+ * <p>Turning prayers off and on again within a tick makes a tick free, but a click made late in
+ * a tick only reaches the server in the next one. Both possibilities are followed until the
+ * points tell them apart.
  */
 final class PrayerClock
 {
@@ -34,19 +38,81 @@ final class PrayerClock
 		/** Sum of the active prayers' drain effects, as the server sees them. */
 		int effect;
 		int resistance;
-		/** All prayers went off and on again within the tick, which makes it free. */
+		/** The player turned all prayers off and on again since the last tick. */
 		boolean flicked;
 		/** Value of the regeneration potion's timer: points still to come. */
 		int regenLeft;
-		/** Points went up without anything in the inventory changing: an altar or pool. */
-		boolean restoredByScenery;
-		/** Something in the inventory changed, so a potion may have hidden a drained point. */
-		boolean mayHaveDrunk;
+		/** Something in the inventory changed, such as a potion being drunk. */
+		boolean inventoryChanged;
 	}
 
 	/** The counter is somewhere in here, both ends included. */
-	private int low;
-	private int high;
+	@Value
+	private static class Range
+	{
+		int low;
+		int high;
+
+		static Range join(Range a, Range b)
+		{
+			if (a == null || b == null)
+			{
+				return a == null ? b : a;
+			}
+			return new Range(Math.min(a.low, b.low), Math.max(a.high, b.high));
+		}
+
+		Range plus(int amount)
+		{
+			return new Range(low + amount, high + amount);
+		}
+
+		int leastDrain(int resistance)
+		{
+			return Math.max(0, (low - 1) / resistance);
+		}
+
+		int mostDrain(int resistance)
+		{
+			return Math.max(0, (high - 1) / resistance);
+		}
+
+		/** What is left of the range after a tick that drained exactly this many points, or null. */
+		Range drained(int points, int charge, int resistance)
+		{
+			if (charge == 0)
+			{
+				return points == 0 ? this : null;
+			}
+			Range charged = plus(charge);
+			if (points < charged.leastDrain(resistance) || points > charged.mostDrain(resistance))
+			{
+				return null;
+			}
+			return new Range(
+				Math.max(charged.low - points * resistance, points > 0 ? 1 : 0),
+				Math.min(charged.high - points * resistance, resistance));
+		}
+
+		/** The same when something else moved the points too, so the drain cannot be read from them. */
+		Range drainedUnseen(int charge, int resistance)
+		{
+			if (charge == 0)
+			{
+				return this;
+			}
+			Range charged = plus(charge);
+			int most = charged.mostDrain(resistance);
+			return new Range(
+				most == 0 ? charged.low : Math.max(charged.low - most * resistance, 0),
+				Math.min(charged.high - charged.leastDrain(resistance) * resistance, resistance));
+		}
+	}
+
+	/** The counter if no free tick is still to come. */
+	private Range settled = new Range(0, 0);
+	/** The counter if the last flick was too late and makes the coming tick free; null if none was. */
+	private Range late;
 
 	private Tick last;
 	private int regenPhase;
@@ -83,7 +149,7 @@ final class PrayerClock
 
 		if (last == null || now.points <= 0 || last.points <= 0)
 		{
-			forgetCounter(now.resistance);
+			forgetCounter(now);
 		}
 		else
 		{
@@ -102,64 +168,77 @@ final class PrayerClock
 
 	private void follow(Tick now, int regenerated)
 	{
-		// The first tick with prayers on is free, and so is one where they were flicked
-		int charge = last.effect > 0 && !now.flicked ? now.effect : 0;
-		int resistance = now.resistance;
+		// The first tick with prayers on is free
+		int charge = last.effect > 0 ? now.effect : 0;
 		int drop = last.points + regenerated - now.points;
-		low += charge;
-		high += charge;
-		int leastDrain = charge == 0 ? 0 : drained(low, resistance);
-		int mostDrain = charge == 0 ? 0 : drained(high, resistance);
+		boolean filled = now.points >= now.level;
+		int mostDrain = Range.join(settled, late).plus(charge).mostDrain(now.resistance);
 
-		if (now.mayHaveDrunk && now.points >= now.level && drop == 0 && mostDrain > 0)
+		// Topped up to full in a tick a point may have drained in, the points say nothing
+		boolean hidden = filled && now.inventoryChanged && drop == 0 && charge > 0 && mostDrain > 0;
+		boolean moved = hidden || drop < 0 || drop > (charge > 0 ? mostDrain : 0);
+		step(charge, moved ? -1 : drop, now);
+		if (settled == null)
 		{
-			// Filled to the top in the tick a point was due: it may or may not have drained
-			low = Math.max(low - mostDrain * resistance, 0);
-			high = Math.min(high, resistance);
+			// A point that had to drain did not
+			forgetCounter(now);
+			return;
 		}
-		else if (drop >= leastDrain && drop <= mostDrain)
+
+		if (drop == mostDrain + 1 && charge > 0)
 		{
-			if (charge > 0)
-			{
-				low = Math.max(low - drop * resistance, drop > 0 ? 1 : 0);
-				high = Math.min(high - drop * resistance, resistance);
-			}
+			// Either something took a single point, or the counter was further along than thought
+			settled = Range.join(settled, new Range(1, now.effect));
 		}
-		else if (drop < 0 || drop > mostDrain)
+		else if (drop < -1 && filled)
 		{
-			// A potion or an enemy moved the points; the counter only had its normal drain
-			low = Math.max(low - mostDrain * resistance, 0);
-			high = high - leastDrain * resistance;
-			if (charge > 0)
+			// Altars and pools empty the counter, and are said to give one more free tick. Potions
+			// leave it alone; when the inventory changed too, it can be either
+			Range emptied = new Range(-now.effect, now.effect);
+			settled = now.inventoryChanged ? Range.join(settled, emptied) : emptied;
+			late = now.inventoryChanged ? late : null;
+		}
+	}
+
+	/** Moves both possibilities one tick on. A negative drop means the points say nothing. */
+	private void step(int charge, int drop, Tick now)
+	{
+		Range before = settled;
+		Range beforeLate = late;
+		late = null;
+		// A flick that was late last tick makes this one free
+		Range free = beforeLate == null ? null : after(beforeLate, 0, drop, now);
+		if (now.flicked && charge > 0)
+		{
+			settled = Range.join(free, after(before, 0, drop, now));
+			late = Range.join(free, after(before, charge, drop, now));
+			if (settled == null)
 			{
-				high = Math.min(high, resistance);
-			}
-			if (now.restoredByScenery && drop < 0)
-			{
-				// Altars and pools empty the counter and are said to give one more free tick
-				low = -now.effect;
+				// Only a late flick fits the points; keep one range that is always there
+				settled = late;
 			}
 		}
 		else
 		{
-			// A point that had to drain did not
-			forgetCounter(resistance);
-		}
-		if (low > high)
-		{
-			forgetCounter(resistance);
+			settled = Range.join(free, after(before, charge, drop, now));
 		}
 	}
 
-	private void forgetCounter(int resistance)
+	private static Range after(Range range, int charge, int drop, Tick now)
 	{
-		low = 0;
-		high = resistance;
+		return drop < 0 ? range.drainedUnseen(charge, now.resistance) : range.drained(drop, charge, now.resistance);
 	}
 
-	private static int drained(int counter, int resistance)
+	private void forgetCounter(Tick now)
 	{
-		return Math.max(0, (counter - 1) / resistance);
+		settled = new Range(0, now.resistance);
+		late = now.flicked ? settled : null;
+	}
+
+	/** The range as it matters for what is to come: a free tick ahead is as good as a lower counter. */
+	private Range effective()
+	{
+		return late == null ? settled : Range.join(settled, late.plus(-last.effect));
 	}
 
 	/**
@@ -169,10 +248,15 @@ final class PrayerClock
 	 */
 	PrayerTime time(int effect, long nanos)
 	{
-		if (last == null || last.points <= 0 || effect <= 0)
+		if (last == null || last.points <= 0 || effect <= 0 && last.effect <= 0)
 		{
 			jump = true;
 			return PrayerTime.NOT_DRAINING;
+		}
+		if (effect <= 0)
+		{
+			// Clicked off, maybe only for a moment. Stand still until a tick settles it
+			return jump ? PrayerTime.NOT_DRAINING : result(shownMillis, shownEffect);
 		}
 
 		long target = Math.max(0, (long) ticksShown(effect) * TICK_MILLIS - sinceTick(nanos));
@@ -204,6 +288,8 @@ final class PrayerClock
 		{
 			return now;
 		}
+		// Prayers clicked off a moment ago: time() still shows the ones from before
+		effect = effect > 0 ? effect : shownEffect;
 		if (points <= 0)
 		{
 			return result(0, effect);
@@ -216,7 +302,7 @@ final class PrayerClock
 	private PrayerTime result(long millis, int effect)
 	{
 		// Within two ticks either way
-		boolean exact = high - low <= 2 * effect;
+		boolean exact = uncertainty() <= 2 * effect;
 		return new PrayerTime(true, millis, (int) ((millis + TICK_MILLIS - 1) / TICK_MILLIS), exact);
 	}
 
@@ -241,7 +327,8 @@ final class PrayerClock
 		{
 			return 0;
 		}
-		int counter = (low + high) / 2;
+		Range range = effective();
+		int counter = Math.floorDiv(range.low + range.high, 2);
 		int resistance = last.resistance;
 		int ticks = 0;
 		if (last.regenLeft > 0)
@@ -278,11 +365,14 @@ final class PrayerClock
 	/** Width of the range the hidden counter is known to be in. */
 	int uncertainty()
 	{
-		return high - low;
+		Range range = effective();
+		return range.high - range.low;
 	}
 
+	/** Whether the hidden counter can be this, less the drain effect if the coming tick is free. */
 	boolean mayBe(int counter)
 	{
-		return counter >= low && counter <= high;
+		Range range = effective();
+		return counter >= range.low && counter <= range.high;
 	}
 }

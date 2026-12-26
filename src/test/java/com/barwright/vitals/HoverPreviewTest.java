@@ -130,6 +130,30 @@ public class HoverPreviewTest
 	}
 
 	@Test
+	public void lastManStandingAlwaysMatchesALevel99Account()
+	{
+		int[] supplies = {ItemID.BR_4DOSEPOTIONOFSARADOMIN, ItemID.BR_4DOSE2RESTORE, ItemID.BR_SANFEW_SALVE_4_DOSE,
+			ItemID.BR_SHARK, ItemID.BR_TBWT_COOKED_KARAMBWAN};
+		for (int item : supplies)
+		{
+			for (int current : new int[]{20, 90, 99, 110})
+			{
+				for (BarType type : new BarType[]{BarType.HITPOINTS, BarType.PRAYER})
+				{
+					game.varbits.remove(VarbitID.BR_INGAME);
+					game.level(Skill.HITPOINTS, current, 99);
+					game.level(Skill.PRAYER, current, 99);
+					Preview outside = hover(item, type);
+					game.varbits.put(VarbitID.BR_INGAME, 1);
+					game.level(Skill.HITPOINTS, current, 40);
+					game.level(Skill.PRAYER, current, 1);
+					assertEquals(outside, hover(item, type));
+				}
+			}
+		}
+	}
+
+	@Test
 	public void nothingWhenNotHoveringAnItem()
 	{
 		assertNull(hover(ItemID.LIGHTBEARER, BarType.HITPOINTS));
