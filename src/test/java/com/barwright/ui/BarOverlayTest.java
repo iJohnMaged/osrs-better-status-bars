@@ -7,6 +7,7 @@ import static com.barwright.ui.Fixtures.samePixels;
 import static com.barwright.ui.Fixtures.store;
 import static com.barwright.ui.Fixtures.time;
 import static com.barwright.ui.Fixtures.vital;
+import static org.junit.Assert.assertArrayEquals;
 import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertFalse;
 import static org.junit.Assert.assertNotNull;
@@ -223,13 +224,17 @@ public class BarOverlayTest
 	}
 
 	@Test
-	public void previewAddsTheAmount()
+	public void previewShowsOnTheBarButLeavesTheNumberAlone()
 	{
 		BufferedImage before = canvas();
 		overlay(BarType.HITPOINTS).render(before.createGraphics(), 1000);
-		when(hover.get(BarType.HITPOINTS)).thenReturn(new Preview(65, 65, false));
+		when(hover.get(BarType.HITPOINTS)).thenReturn(new Preview(65, 65));
 		overlay(BarType.HITPOINTS).render(g, 1000);
 		assertFalse(samePixels(image, before));
+		int[] hovered = texts(overlay(BarType.HITPOINTS)).get("45 / 99");
+		when(hover.get(BarType.HITPOINTS)).thenReturn(null);
+		assertArrayEquals(texts(overlay(BarType.HITPOINTS)).get("45 / 99"), hovered);
+		when(hover.get(BarType.HITPOINTS)).thenReturn(new Preview(65, 65));
 
 		when(config.previewEnabled()).thenReturn(false);
 		BufferedImage off = canvas();
@@ -242,7 +247,7 @@ public class BarOverlayTest
 	{
 		overlay(BarType.PRAYER).render(g, 1000);
 		verify(tracker, never()).prayerTimeAt(anyInt());
-		when(hover.get(BarType.PRAYER)).thenReturn(new Preview(76, 76, false));
+		when(hover.get(BarType.PRAYER)).thenReturn(new Preview(76, 76));
 		overlay(BarType.PRAYER).render(g, 1000);
 		verify(tracker).prayerTimeAt(76);
 	}
@@ -268,7 +273,7 @@ public class BarOverlayTest
 	@Test
 	public void outsideNumberAndTimeStayApartAndOnScreenDuringAPreview()
 	{
-		when(hover.get(BarType.PRAYER)).thenReturn(new Preview(59, 71, true));
+		when(hover.get(BarType.PRAYER)).thenReturn(new Preview(59, 71));
 		for (TextPosition side : new TextPosition[]{TextPosition.BEFORE, TextPosition.AFTER})
 		{
 			when(config.prayerTextPosition()).thenReturn(side);
@@ -282,7 +287,7 @@ public class BarOverlayTest
 					overlay.getBounds().setLocation(x, 0);
 					Map<String, int[]> texts = texts(overlay);
 					assertEquals(texts.keySet().toString(), 2, texts.size());
-					int[] number = texts.get("45 / 99 +14 +12 max");
+					int[] number = texts.get("45 / 99");
 					int[] left = texts.get("~1:23 > 5:10");
 					String name = side + " " + time + " at " + x + " " + Arrays.toString(number) + Arrays.toString(left);
 					assertTrue(name, number[1] < left[0] || left[1] < number[0]);

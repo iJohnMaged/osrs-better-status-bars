@@ -3,7 +3,6 @@ package com.barwright.ui;
 import com.barwright.options.TextMode;
 import com.barwright.options.TimeFormat;
 import com.barwright.vitals.PrayerTime;
-import com.barwright.vitals.Preview;
 import com.barwright.vitals.Vital;
 import java.util.Locale;
 import javax.annotation.Nullable;
@@ -27,42 +26,9 @@ final class BarText
 			case PERCENT:
 				return percent(vital.getCurrent(), vital.getMax()) + "%";
 			case MISSING:
-				return Integer.toString(shown(mode, vital.getCurrent(), vital.getMax()));
+				return Integer.toString(Math.max(0, vital.getMax() - vital.getCurrent()));
 			default:
 				return "";
-		}
-	}
-
-	/** Such as "+20", "+14 +12" for a delayed second heal or "+30 max"; empty for no change. */
-	static String change(TextMode mode, Vital vital, Preview preview)
-	{
-		String now = signed(mode, vital.getCurrent(), preview.getAfter(), vital.getMax());
-		String later = signed(mode, preview.getAfter(), preview.getAfterDelayed(), vital.getMax());
-		String text = now.isEmpty() || later.isEmpty() ? now + later : now + " " + later;
-		return preview.isUpTo() && !text.isEmpty() ? text + " max" : text;
-	}
-
-	private static String signed(TextMode mode, int from, int to, int max)
-	{
-		int change = shown(mode, to, max) - shown(mode, from, max);
-		if (change == 0)
-		{
-			return "";
-		}
-		return (change > 0 ? "+" : "") + change + (mode == TextMode.PERCENT ? "%" : "");
-	}
-
-	/** The number a mode shows for a reading, so that a change always adds up with it. */
-	private static int shown(TextMode mode, int value, int max)
-	{
-		switch (mode)
-		{
-			case PERCENT:
-				return percent(value, max);
-			case MISSING:
-				return Math.max(0, max - value);
-			default:
-				return value;
 		}
 	}
 

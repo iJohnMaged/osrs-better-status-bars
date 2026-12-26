@@ -10,6 +10,4 @@ public class Preview
 	int after;
 	/** Reading once a delayed second heal lands; same as after when there is none. */
 	int afterDelayed;
-	/** True when the item can give less than shown (random effects show the maximum). */
-	boolean upTo;
 }

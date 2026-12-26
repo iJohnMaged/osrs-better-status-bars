@@ -345,18 +345,6 @@ public interface BarwrightConfig extends Config
 	}
 
 	@ConfigItem(
-		keyName = "previewText",
-		name = "Show amount",
-		description = "Add the change to the number, such as 45 +20.",
-		position = 22,
-		section = previewSection
-	)
-	default boolean previewText()
-	{
-		return true;
-	}
-
-	@ConfigItem(
 		keyName = "previewTime",
 		name = "Preview prayer time",
 		description = "Show the prayer time you would have after the potion.",

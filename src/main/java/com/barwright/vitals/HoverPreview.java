@@ -16,7 +16,6 @@ import net.runelite.api.widgets.Widget;
 import net.runelite.api.widgets.WidgetUtil;
 import net.runelite.client.plugins.itemstats.Effect;
 import net.runelite.client.plugins.itemstats.ItemStatChangesService;
-import net.runelite.client.plugins.itemstats.RangeStatChange;
 import net.runelite.client.plugins.itemstats.StatChange;
 import net.runelite.client.plugins.itemstats.stats.Stat;
 import net.runelite.client.plugins.itemstats.stats.Stats;
@@ -103,7 +102,7 @@ public class HoverPreview
 			{
 				int special = client.getVarpValue(VarPlayerID.SA_ENERGY) / 10;
 				int after = Math.min(100, special + SURGE_RESTORE);
-				previews.put(BarType.SPECIAL_ATTACK, new Preview(after, after, false));
+				previews.put(BarType.SPECIAL_ATTACK, new Preview(after, after));
 			}
 			return;
 		}
@@ -168,7 +167,7 @@ public class HoverPreview
 	private void put(BarType type, int current, int amount, int cap)
 	{
 		int after = Math.max(current, Math.min(cap, current + amount));
-		previews.put(type, new Preview(after, after, false));
+		previews.put(type, new Preview(after, after));
 	}
 
 	/**
@@ -181,7 +180,6 @@ public class HoverPreview
 		int after = current;
 		int afterDelayed = current;
 		boolean first = true;
-		boolean upTo = false;
 		for (StatChange change : changes)
 		{
 			if (change.getStat() != stat)
@@ -203,12 +201,10 @@ public class HoverPreview
 			{
 				afterDelayed = capped;
 			}
-			upTo |= change instanceof RangeStatChange
-				&& ((RangeStatChange) change).getMinRelative() != change.getRelative();
 		}
 		if (offered != 0 || afterDelayed != current)
 		{
-			previews.put(type, new Preview(after, afterDelayed, upTo));
+			previews.put(type, new Preview(after, afterDelayed));
 		}
 	}
 

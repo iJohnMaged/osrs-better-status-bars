@@ -212,11 +212,6 @@ public class BarOverlay extends Overlay
 		TextMode mode = bar.settings.getText();
 
 		String number = BarText.number(mode, vital);
-		if (preview != null && look.previewText)
-		{
-			String change = BarText.change(mode, vital, preview);
-			number = number.isEmpty() || change.isEmpty() ? number + change : number + " " + change;
-		}
 
 		String timeText = "";
 		if (type == BarType.PRAYER && look.timeShow)
@@ -243,12 +238,12 @@ public class BarOverlay extends Overlay
 		}
 		else if (numberAt == TextPosition.BEFORE || numberAt == TextPosition.AFTER)
 		{
-			// Number is off, so only a preview amount could be left; it has no room outside
+			// Number is off, and the icon has no room outside without it
 			numberAt = TextPosition.CENTRE;
 		}
 		if (layout.time != null)
 		{
-			// A previewed number can need more than its room: start past it
+			// Text kept on screen can leave its room: start past it
 			boolean sameSide = horizontal && layout.number != null && layout.timeBefore == layout.numberBefore;
 			drawOutside(g, 0, timeText, layout.time, horizontal, layout.timeBefore, sameSide ? numberEnd : NOTHING, 0, style);
 			timeText = "";

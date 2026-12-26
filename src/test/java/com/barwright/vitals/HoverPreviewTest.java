@@ -2,7 +2,6 @@ package com.barwright.vitals;
 
 import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertNull;
-import static org.junit.Assert.assertTrue;
 import static org.mockito.Mockito.clearInvocations;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.times;
@@ -56,7 +55,7 @@ public class HoverPreviewTest
 	@Test
 	public void food()
 	{
-		assertEquals(new Preview(70, 70, false), hover(ItemID.SHARK, BarType.HITPOINTS));
+		assertEquals(new Preview(70, 70), hover(ItemID.SHARK, BarType.HITPOINTS));
 		assertNull(hover(ItemID.SHARK, BarType.PRAYER));
 		assertNull(hover(ItemID.SHARK, BarType.SPECIAL_ATTACK));
 	}
@@ -65,41 +64,41 @@ public class HoverPreviewTest
 	public void foodStopsAtTheCap()
 	{
 		game.level(Skill.HITPOINTS, 90, 99);
-		assertEquals(new Preview(99, 99, false), hover(ItemID.SHARK, BarType.HITPOINTS));
+		assertEquals(new Preview(99, 99), hover(ItemID.SHARK, BarType.HITPOINTS));
 		game.level(Skill.HITPOINTS, 99, 99);
-		assertEquals(new Preview(99, 99, false), hover(ItemID.SHARK, BarType.HITPOINTS));
+		assertEquals(new Preview(99, 99), hover(ItemID.SHARK, BarType.HITPOINTS));
 		// Already boosted: eating changes nothing
 		game.level(Skill.HITPOINTS, 110, 99);
-		assertEquals(new Preview(110, 110, false), hover(ItemID.SHARK, BarType.HITPOINTS));
+		assertEquals(new Preview(110, 110), hover(ItemID.SHARK, BarType.HITPOINTS));
 	}
 
 	@Test
 	public void overhealingFoodGoesPastTheLevel()
 	{
 		game.level(Skill.HITPOINTS, 99, 99);
-		assertEquals(new Preview(121, 121, false), hover(ItemID.ANGLERFISH, BarType.HITPOINTS));
+		assertEquals(new Preview(121, 121), hover(ItemID.ANGLERFISH, BarType.HITPOINTS));
 	}
 
 	@Test
 	public void hunterMeatHealsTwice()
 	{
-		assertEquals(new Preview(64, 76, false), hover(ItemID.ANTELOPEMOON_COOKED, BarType.HITPOINTS));
+		assertEquals(new Preview(64, 76), hover(ItemID.ANTELOPEMOON_COOKED, BarType.HITPOINTS));
 		game.level(Skill.HITPOINTS, 80, 99);
-		assertEquals(new Preview(94, 99, false), hover(ItemID.ANTELOPEMOON_COOKED, BarType.HITPOINTS));
+		assertEquals(new Preview(94, 99), hover(ItemID.ANTELOPEMOON_COOKED, BarType.HITPOINTS));
 	}
 
 	@Test
 	public void potions()
 	{
-		assertEquals(new Preview(54, 54, false), hover(ItemID._4DOSEPRAYERRESTORE, BarType.PRAYER));
+		assertEquals(new Preview(54, 54), hover(ItemID._4DOSEPRAYERRESTORE, BarType.PRAYER));
 		assertNull(hover(ItemID._4DOSEPRAYERRESTORE, BarType.HITPOINTS));
-		assertEquals(new Preview(65, 65, false), hover(ItemID._4DOSE1ENERGY, BarType.RUN_ENERGY));
+		assertEquals(new Preview(65, 65), hover(ItemID._4DOSE1ENERGY, BarType.RUN_ENERGY));
 	}
 
 	@Test
 	public void poorlyCookedKarambwanHurts()
 	{
-		assertEquals(new Preview(45, 45, false), hover(ItemID.TBWT_POORLY_COOKED_KARAMBWAN, BarType.HITPOINTS));
+		assertEquals(new Preview(45, 45), hover(ItemID.TBWT_POORLY_COOKED_KARAMBWAN, BarType.HITPOINTS));
 		game.level(Skill.HITPOINTS, 3, 99);
 		assertEquals(0, hover(ItemID.TBWT_POORLY_COOKED_KARAMBWAN, BarType.HITPOINTS).getAfter());
 	}
@@ -109,14 +108,13 @@ public class HoverPreviewTest
 	{
 		Preview eel = hover(ItemID.CAVE_EEL, BarType.HITPOINTS);
 		assertEquals(62, eel.getAfter());
-		assertTrue(eel.isUpTo());
 	}
 
 	@Test
 	public void surgePotionUnlessCoolingDown()
 	{
 		game.varps.put(VarPlayerID.SA_ENERGY, 900);
-		assertEquals(new Preview(100, 100, false), hover(ItemID._2DOSESURGE, BarType.SPECIAL_ATTACK));
+		assertEquals(new Preview(100, 100), hover(ItemID._2DOSESURGE, BarType.SPECIAL_ATTACK));
 		game.varbits.put(VarbitID.SURGE_POTION_TIMER, 20);
 		assertNull(hover(ItemID._2DOSESURGE, BarType.SPECIAL_ATTACK));
 	}
@@ -126,7 +124,7 @@ public class HoverPreviewTest
 	{
 		game.level(Skill.HITPOINTS, 60, 40);
 		game.varbits.put(VarbitID.BR_INGAME, 1);
-		assertEquals(new Preview(80, 80, false), hover(ItemID.BR_SHARK, BarType.HITPOINTS));
+		assertEquals(new Preview(80, 80), hover(ItemID.BR_SHARK, BarType.HITPOINTS));
 	}
 
 	@Test

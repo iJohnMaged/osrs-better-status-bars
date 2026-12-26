@@ -56,7 +56,6 @@ class Appearance
 	final Color warningColor;
 
 	final boolean previewEnabled;
-	final boolean previewText;
 	final boolean previewTime;
 	private final Color[] gainColors;
 	private final Color[] lossColors;
@@ -104,7 +103,6 @@ class Appearance
 		warningColor = config.warningColor();
 
 		previewEnabled = config.previewEnabled();
-		previewText = config.previewText();
 		previewTime = config.previewTime();
 		boolean pulse = config.previewPulse() && animations;
 		gainColors = pulseColors(config.gainColor(), pulse);
