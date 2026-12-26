@@ -206,7 +206,7 @@ public class BarOverlayTest
 	{
 		BufferedImage before = canvas();
 		overlay(BarType.HITPOINTS).render(before.createGraphics(), 1000);
-		when(hover.get(BarType.HITPOINTS)).thenReturn(new Preview(65, 65, 0, false));
+		when(hover.get(BarType.HITPOINTS)).thenReturn(new Preview(65, 65, false));
 		overlay(BarType.HITPOINTS).render(g, 1000);
 		assertFalse(samePixels(image, before));
 
@@ -221,7 +221,7 @@ public class BarOverlayTest
 	{
 		overlay(BarType.PRAYER).render(g, 1000);
 		verify(tracker, never()).prayerTimeAt(anyInt());
-		when(hover.get(BarType.PRAYER)).thenReturn(new Preview(76, 76, 0, false));
+		when(hover.get(BarType.PRAYER)).thenReturn(new Preview(76, 76, false));
 		overlay(BarType.PRAYER).render(g, 1000);
 		verify(tracker).prayerTimeAt(76);
 	}
@@ -247,7 +247,7 @@ public class BarOverlayTest
 	@Test
 	public void outsideNumberAndTimeStayApartAndOnScreenDuringAPreview()
 	{
-		when(hover.get(BarType.PRAYER)).thenReturn(new Preview(59, 71, 0, true));
+		when(hover.get(BarType.PRAYER)).thenReturn(new Preview(59, 71, true));
 		for (TextPosition side : new TextPosition[]{TextPosition.BEFORE, TextPosition.AFTER})
 		{
 			when(config.prayerTextPosition()).thenReturn(side);

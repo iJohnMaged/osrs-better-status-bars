@@ -85,12 +85,12 @@ public class ContactSheet
 		bar(g, theme, BarType.RUN_ENERGY, model(1).build(), BarDirection.UP, x, 14, 9, 145, "");
 	}
 
-	/** Rows: regeneration, gain with a later heal and waste, loss, warning. */
+	/** Rows: regeneration, gain with a later heal, loss, warning. */
 	private static void states(Graphics2D g, Theme theme)
 	{
 		BarModel[] models = {
 			model(0.65).regen(1).build(),
-			model(0.4).preview(0.6).previewDelayed(0.8).wasted(true).build(),
+			model(0.4).preview(0.6).previewDelayed(0.8).build(),
 			model(0.65).preview(0.4).previewDelayed(0.4).build(),
 			model(0.2).warning(1).build()};
 		for (int i = 0; i < models.length; i++)
@@ -105,7 +105,7 @@ public class ContactSheet
 	{
 		return BarModel.builder().value(value).preview(value).previewDelayed(value).regen(-1)
 			.gainColor(new Color(255, 255, 255, 130)).lossColor(new Color(255, 70, 40, 170))
-			.wasteColor(new Color(255, 170, 0, 170)).regenColor(Color.WHITE)
+			.regenColor(Color.WHITE)
 			.warningColor(new Color(255, 40, 40, 170)).nowMillis(1234);
 	}
 

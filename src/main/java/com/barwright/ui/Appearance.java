@@ -56,8 +56,6 @@ class Appearance
 	final boolean previewEnabled;
 	final boolean previewText;
 	final boolean previewTime;
-	final boolean wasteEnabled;
-	final Color wasteColor;
 	private final Color[] gainColors;
 	private final Color[] lossColors;
 
@@ -104,8 +102,6 @@ class Appearance
 		previewEnabled = config.previewEnabled();
 		previewText = config.previewText();
 		previewTime = config.previewTime();
-		wasteEnabled = config.wasteEnabled();
-		wasteColor = config.wasteColor();
 		boolean pulse = config.previewPulse() && animations;
 		gainColors = pulseColors(config.gainColor(), pulse);
 		lossColors = pulseColors(config.lossColor(), pulse);

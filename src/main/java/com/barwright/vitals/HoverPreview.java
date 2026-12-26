@@ -103,8 +103,7 @@ public class HoverPreview
 			{
 				int special = client.getVarpValue(VarPlayerID.SA_ENERGY) / 10;
 				int after = Math.min(100, special + SURGE_RESTORE);
-				previews.put(BarType.SPECIAL_ATTACK,
-					new Preview(after, after, special + SURGE_RESTORE - after, false));
+				previews.put(BarType.SPECIAL_ATTACK, new Preview(after, after, false));
 			}
 			return;
 		}
@@ -169,7 +168,7 @@ public class HoverPreview
 	private void put(BarType type, int current, int amount, int cap)
 	{
 		int after = Math.max(current, Math.min(cap, current + amount));
-		previews.put(type, new Preview(after, after, amount - (after - current), false));
+		previews.put(type, new Preview(after, after, false));
 	}
 
 	/**
@@ -209,7 +208,7 @@ public class HoverPreview
 		}
 		if (offered != 0 || afterDelayed != current)
 		{
-			previews.put(type, new Preview(after, afterDelayed, Math.max(0, offered - (afterDelayed - current)), upTo));
+			previews.put(type, new Preview(after, afterDelayed, upTo));
 		}
 	}
 

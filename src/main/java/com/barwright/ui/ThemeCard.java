@@ -128,7 +128,6 @@ class ThemeCard extends JPanel
 				.regen(-1)
 				.gainColor(TRANSPARENT)
 				.lossColor(TRANSPARENT)
-				.wasteColor(TRANSPARENT)
 				.regenColor(TRANSPARENT)
 				.warningColor(TRANSPARENT)
 				.build();

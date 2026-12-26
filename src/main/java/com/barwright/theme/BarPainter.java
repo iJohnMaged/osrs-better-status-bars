@@ -24,16 +24,8 @@ import java.util.Map;
  */
 public class BarPainter
 {
-	private static final Color DELAYED_EDGE = new Color(255, 255, 255, 110);
-	private static final Color EDGE = new Color(255, 255, 255, 220);
-	private static final Color EDGE_SHADOW = new Color(0, 0, 0, 150);
 	/** A gain colour closer than this to the empty part or the fill cannot be told from it. */
 	private static final double TOO_ALIKE = 1.8;
-
-	/** Length of the waste mark on a square end. Small, as a long one covers the fill and the bar looks emptier. */
-	private static final int WASTE_LENGTH = 4;
-	/** Fewest pixels of it, for thin bars. */
-	private static final int WASTE_AREA = 30;
 
 	private BarStyle style;
 	private BarDirection direction;
@@ -56,8 +48,6 @@ public class BarPainter
 	private Color gainTint;
 	private Shape outer;
 	private Shape inner;
-	/** Share of the bar the waste mark takes. */
-	private double wasteShare;
 	/** Where the fill goes, on screen. */
 	private Rectangle area;
 	/** From the fill's space to the screen. */
@@ -122,18 +112,11 @@ public class BarPainter
 		}
 
 		Shape clip = g.getClip();
-		boolean overlays = model.getPreview() != value || model.getPreviewDelayed() > model.getPreview()
-			|| model.isWasted();
+		boolean overlays = model.getPreview() != value || model.getPreviewDelayed() > model.getPreview();
 		if (overlays)
 		{
 			g.clip(inner);
 			paintPreview(g, model, value);
-			if (model.isWasted())
-			{
-				double from = 1 - wasteShare;
-				// No line in front of it: that would look like where the bar ends up
-				band(g, model.getWasteColor(), from, 1);
-			}
 			g.setClip(clip);
 		}
 		if (model.getRegen() > 0)
@@ -182,15 +165,12 @@ public class BarPainter
 		if (preview < value)
 		{
 			band(g, model.getLossColor(), preview, value);
-			edge(g, EDGE, preview);
 		}
 		else if (preview > value)
 		{
 			// Lit-up fill added after the current one. A faded one looks like fill that was taken away
 			ghost(g, value, preview, 0.9f);
 			band(g, gainTint(model.getGainColor()), value, preview);
-			edge(g, EDGE, preview);
-			edge(g, EDGE, value);
 		}
 		double delayed = model.getPreviewDelayed();
 		if (delayed > preview)
@@ -201,7 +181,6 @@ public class BarPainter
 				band(g, Colors.fade(gain, 0.4), preview, delayed);
 			}
 			ghost(g, preview, delayed, 0.3f);
-			edge(g, DELAYED_EDGE, delayed);
 		}
 	}
 
@@ -450,31 +429,6 @@ public class BarPainter
 		}
 	}
 
-	/** A crisp line where a fraction ends. */
-	private void edge(Graphics2D g, Color color, double fraction)
-	{
-		if (fraction <= 0 || fraction >= 1)
-		{
-			return;
-		}
-		g.setColor(color);
-		int[] span = span(0, fraction);
-		boolean backwards = direction == BarDirection.LEFT || direction == BarDirection.UP;
-		if (centred() || backwards)
-		{
-			block(g, span[0], 1);
-			g.setColor(EDGE_SHADOW);
-			block(g, span[0] - 1, 1);
-			g.setColor(color);
-		}
-		if (centred() || !backwards)
-		{
-			block(g, span[0] + span[1] - 1, 1);
-			g.setColor(EDGE_SHADOW);
-			block(g, span[0] + span[1], 1);
-		}
-	}
-
 	private void build(BarStyle style, BarDirection direction, int width, int height)
 	{
 		this.style = style;
@@ -539,33 +493,6 @@ public class BarPainter
 		}
 		underG.dispose();
 		frameG.dispose();
-		wasteShare = wasteShare();
-	}
-
-	/** Ends that are pointed, notched or partly under the frame need a longer mark for the same amount of colour. */
-	private double wasteShare()
-	{
-		int length = length();
-		int across = across();
-		int most = length / (centred() ? 16 : 8);
-		// Loose pieces and thin lines only paint part of the height
-		int enough = Math.max(WASTE_AREA, WASTE_LENGTH * across / (loosePieces() ? 2 : 1));
-		int mark = 0;
-		int covered = 0;
-		while (mark < most && covered < enough)
-		{
-			boolean atStart = direction == BarDirection.LEFT || direction == BarDirection.UP || direction == BarDirection.VERTICAL_CENTRE;
-			int at = atStart ? mark : length - 1 - mark;
-			for (int i = 0; i < across; i++)
-			{
-				int x = area.x + (direction.isHorizontal() ? at : i);
-				int y = area.y + (direction.isHorizontal() ? i : at);
-				boolean painted = loosePieces() ? full.getRGB(x, y) >>> 24 > 127 : inner.contains(x + 0.5, y + 0.5);
-				covered += painted && frame.getRGB(x, y) >>> 24 < 128 ? 1 : 0;
-			}
-			mark++;
-		}
-		return (centred() ? 2.0 : 1.0) * Math.max(1, mark) / Math.max(1, length);
 	}
 
 	/** The transform from "fills towards positive x" to the screen. */

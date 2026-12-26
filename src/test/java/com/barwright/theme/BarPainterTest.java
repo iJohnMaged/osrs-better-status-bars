@@ -35,7 +35,7 @@ public class BarPainterTest
 	private static BarModel everything(double value, long now)
 	{
 		return ContactSheet.model(value).preview(Math.min(1, value + 0.2)).previewDelayed(Math.min(1, value + 0.3))
-			.wasted(true).regen(0.5).warning(0.7).nowMillis(now).build();
+			.regen(0.5).warning(0.7).nowMillis(now).build();
 	}
 
 	private static BarModel plain(double value)
@@ -182,37 +182,9 @@ public class BarPainterTest
 				int[] gain = render(painter, style, ContactSheet.model(0.5).preview(0.7).previewDelayed(0.7).build(), direction, w, h);
 				int[] loss = render(painter, style, ContactSheet.model(0.5).preview(0.3).previewDelayed(0.3).build(), direction, w, h);
 				int[] later = render(painter, style, ContactSheet.model(0.5).preview(0.7).previewDelayed(0.9).build(), direction, w, h);
-				int[] waste = render(painter, style, ContactSheet.model(0.5).wasted(true).build(), direction, w, h);
 				assertTrue(theme + " gain", visible(before, gain) > 60);
 				assertTrue(theme + " loss", visible(before, loss) > 60);
 				assertTrue(theme + " later", visible(gain, later) > 60);
-				assertTrue(theme + " waste " + direction + " " + visible(before, waste), visible(before, waste) > 25);
-			}
-		}
-	}
-
-	/** A long mark ran back over the fill, so a bar at 90% looked like 70% when hovering big food. */
-	@Test
-	public void wasteLeavesTheFillVisible()
-	{
-		int w = 180;
-		int h = 20;
-		for (Theme theme : Theme.values())
-		{
-			BarStyle style = theme.style(BarType.HITPOINTS);
-			for (BarDirection direction : new BarDirection[]{BarDirection.RIGHT, BarDirection.LEFT})
-			{
-				BarPainter painter = new BarPainter();
-				int[] gain = render(painter, style, ContactSheet.model(0.9).preview(1).previewDelayed(1).build(), direction, w, h);
-				int[] waste = render(painter, style, ContactSheet.model(0.9).preview(1).previewDelayed(1).wasted(true).build(), direction, w, h);
-				assertFalse(theme + " marks it", Arrays.equals(gain, waste));
-				Rectangle area = BarPainter.fillArea(style, direction, w, h);
-				for (int i = 0; i < gain.length; i++)
-				{
-					int x = i % (w + 2 * PAD) - PAD;
-					int fromEnd = direction == BarDirection.RIGHT ? area.x + area.width - 1 - x : x - area.x;
-					assertTrue(theme + " " + direction + " changed " + fromEnd + " from the end", gain[i] == waste[i] || fromEnd < area.width / 10);
-				}
 			}
 		}
 	}
@@ -407,7 +379,7 @@ public class BarPainterTest
 		}
 	}
 
-	/** The current value has to stay readable: a line where it ends, and a gain unlike the fill. */
+	/** The fill stays exactly as it was, and the gain is unlike it. */
 	@Test
 	public void gainStandsOutFromTheFillOnEveryTheme()
 	{
@@ -423,8 +395,7 @@ public class BarPainterTest
 				assertTrue(theme + " " + type + " gain " + change(full, gain, 110, 170), change(full, gain, 110, 170) > (sparse ? 10 : 40));
 				Rectangle area = BarPainter.fillArea(style, BarDirection.RIGHT, 200, 22);
 				int end = area.x + (int) Math.round(area.width * 0.5);
-				assertEquals(theme + " " + type + " fill unchanged", 0, change(full, gain, area.x, end - 1), 0);
-				assertTrue(theme + " " + type + " line", change(full, gain, end - 1, end + 1) > 40);
+				assertEquals(theme + " " + type + " fill unchanged", 0, change(full, gain, area.x, end), 0);
 			}
 		}
 	}

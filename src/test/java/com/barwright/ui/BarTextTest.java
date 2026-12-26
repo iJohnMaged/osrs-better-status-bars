@@ -25,20 +25,20 @@ public class BarTextTest
 	@Test
 	public void previewChanges()
 	{
-		assertEquals("+20", BarText.change(TextMode.CURRENT, vital(45, 99), new Preview(65, 65, 0, false)));
-		assertEquals("+14 +12", BarText.change(TextMode.CURRENT, vital(45, 99), new Preview(59, 71, 0, false)));
-		assertEquals("-5", BarText.change(TextMode.CURRENT, vital(45, 99), new Preview(40, 40, 0, false)));
-		assertEquals("+30 max", BarText.change(TextMode.CURRENT, vital(45, 99), new Preview(75, 75, 0, true)));
-		assertEquals("+10%", BarText.change(TextMode.PERCENT, vital(35, 70), new Preview(42, 42, 0, false)));
-		assertEquals("all wasted", "", BarText.change(TextMode.CURRENT, vital(99, 99), new Preview(99, 99, 20, false)));
+		assertEquals("+20", BarText.change(TextMode.CURRENT, vital(45, 99), new Preview(65, 65, false)));
+		assertEquals("+14 +12", BarText.change(TextMode.CURRENT, vital(45, 99), new Preview(59, 71, false)));
+		assertEquals("-5", BarText.change(TextMode.CURRENT, vital(45, 99), new Preview(40, 40, false)));
+		assertEquals("+30 max", BarText.change(TextMode.CURRENT, vital(45, 99), new Preview(75, 75, true)));
+		assertEquals("+10%", BarText.change(TextMode.PERCENT, vital(35, 70), new Preview(42, 42, false)));
+		assertEquals("nothing to gain", "", BarText.change(TextMode.CURRENT, vital(99, 99), new Preview(99, 99, false)));
 	}
 
 	@Test
 	public void missingGoesDownWhenHealed()
 	{
-		assertEquals("-32", BarText.change(TextMode.MISSING, vital(45, 99), new Preview(77, 77, 0, false)));
-		assertEquals("stops at none missing", "-4", BarText.change(TextMode.MISSING, vital(95, 99), new Preview(121, 121, 0, false)));
-		assertEquals("+5", BarText.change(TextMode.MISSING, vital(45, 99), new Preview(40, 40, 0, false)));
+		assertEquals("-32", BarText.change(TextMode.MISSING, vital(45, 99), new Preview(77, 77, false)));
+		assertEquals("stops at none missing", "-4", BarText.change(TextMode.MISSING, vital(95, 99), new Preview(121, 121, false)));
+		assertEquals("+5", BarText.change(TextMode.MISSING, vital(45, 99), new Preview(40, 40, false)));
 	}
 
 	@Test

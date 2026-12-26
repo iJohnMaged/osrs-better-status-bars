@@ -14,13 +14,10 @@ public class BarModel
 	double preview;
 	/** End of the delayed part of the preview; at least preview, equal for none. */
 	double previewDelayed;
-	/** Some of the item would go over the cap; drawn as a small cap at the full end. */
-	boolean wasted;
 	/** 0..1 progress line to the next regeneration, or -1 for none. */
 	double regen;
 	Color gainColor;
 	Color lossColor;
-	Color wasteColor;
 	Color regenColor;
 	/** 0..1 strength of a warning glow over the bar. */
 	double warning;

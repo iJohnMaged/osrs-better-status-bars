@@ -370,31 +370,6 @@ public interface BarwrightConfig extends Config
 		return new Color(255, 70, 40, 170);
 	}
 
-	@ConfigItem(
-		keyName = "wasteEnabled",
-		name = "Show waste",
-		description = "Mark the full end of the bar when part of the item would be wasted.",
-		position = 26,
-		section = previewSection
-	)
-	default boolean wasteEnabled()
-	{
-		return true;
-	}
-
-	@Alpha
-	@ConfigItem(
-		keyName = "wasteColor",
-		name = "Waste colour",
-		description = "Colour of the waste mark.",
-		position = 27,
-		section = previewSection
-	)
-	default Color wasteColor()
-	{
-		return new Color(255, 170, 0, 170);
-	}
-
 	@ConfigSection(
 		name = "Hitpoints",
 		description = "The hitpoints bar.",

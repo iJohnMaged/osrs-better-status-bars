@@ -26,8 +26,8 @@ monsters or other players cannot be predicted.
 
 ## Food and potion preview
 
-Hover an item in your inventory. The bars mark what you would gain, what you would
-lose and what would be wasted, and the prayer time shows what it would become. Food that
+Hover an item in your inventory. The bars mark what you would gain or
+lose, and the prayer time shows what it would become. Food that
 heals a second time later shows that part separately. The bars hide while the bank is open; turn
 off **Hide while banking** to use the preview there too.
 
