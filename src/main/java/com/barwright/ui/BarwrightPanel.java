@@ -129,6 +129,11 @@ public class BarwrightPanel extends PluginPanel
 		{
 			current = main ? config.theme() : Theme.SAME_AS_MAIN;
 		}
+		if (main && current == Theme.SAME_AS_MAIN)
+		{
+			// The main theme cannot follow itself and falls back to the default look
+			current = Theme.CLEAN_FLAT;
+		}
 		for (ThemeCard card : cards)
 		{
 			card.setPicked(card.getTheme() == current);

@@ -103,7 +103,16 @@ public class BarwrightPlugin extends Plugin
 	protected void startUp()
 	{
 		appearance.rebuild();
-		clientThread.invoke(tracker::reset);
+		clientThread.invoke(() ->
+		{
+			// Varbits cannot be read while the game is still loading
+			if (client.getGameState().getState() < GameState.LOGIN_SCREEN.getState())
+			{
+				return false;
+			}
+			tracker.reset();
+			return true;
+		});
 		eventBus.register(tracker);
 
 		for (BarType type : BarType.values())
@@ -117,6 +126,7 @@ public class BarwrightPlugin extends Plugin
 			placement.adoptSize(bar);
 		}
 		overlayManager.add(overheadPrayers);
+		dragKey.setOnRelease(placement::finishDrags);
 		keyManager.registerKeyListener(dragKey);
 
 		panel = panelProvider.get();
@@ -137,6 +147,7 @@ public class BarwrightPlugin extends Plugin
 		panel = null;
 		keyManager.unregisterKeyListener(dragKey);
 		dragKey.focusLost();
+		placement.finishDrags();
 		overlayManager.remove(overheadPrayers);
 		bars.forEach(overlayManager::remove);
 		bars.clear();
@@ -145,7 +156,7 @@ public class BarwrightPlugin extends Plugin
 		clientThread.invoke(sprites::clear);
 	}
 
-	/** RuneLite's own reset of this plugin; the settings are handled by RuneLite. */
+	/** RuneLite's own reset of this plugin, also while it is off; RuneLite resets the settings. */
 	@Override
 	public void resetConfiguration()
 	{

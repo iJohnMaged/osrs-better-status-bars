@@ -37,7 +37,7 @@ public interface BarwrightConfig extends Config
 	@ConfigItem(
 		keyName = "theme",
 		name = "Theme",
-		description = "The look of every bar. Bars can pick their own theme in their section. The Barwright side panel shows them all.",
+		description = "The look of every bar. Bars can pick their own theme in their section. The Barwright side panel shows them all. 'Same as main theme' means Clean Flat here.",
 		position = 1,
 		section = lookSection
 	)
@@ -220,13 +220,13 @@ public interface BarwrightConfig extends Config
 	@ConfigItem(
 		keyName = "hideWhileBanking",
 		name = "Hide while banking",
-		description = "Hide the bars while the bank is open.",
+		description = "Hide the bars while the bank is open. Turn off to preview food and potions in the bank.",
 		position = 15,
 		section = layoutSection
 	)
 	default boolean hideWhileBanking()
 	{
-		return false;
+		return true;
 	}
 
 	@Range(min = 0, max = 60)
