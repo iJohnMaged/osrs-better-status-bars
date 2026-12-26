@@ -189,6 +189,27 @@ public class BarOverlayTest
 	}
 
 	@Test
+	public void combatOnlyHidesOutsideCombat()
+	{
+		assertNotNull("off by default", overlay(BarType.HITPOINTS).render(g, 1000));
+		when(config.combatOnly()).thenReturn(true);
+		when(config.combatTimeout()).thenReturn(25);
+		BarOverlay overlay = overlay(BarType.HITPOINTS);
+		assertNull(overlay.render(g, 1000));
+		when(tracker.foughtWithin(25)).thenReturn(true);
+		assertNotNull(overlay.render(g, 1016));
+		when(tracker.foughtWithin(25)).thenReturn(false);
+		assertNull("no extra delay", overlay.render(g, 1032));
+		when(dragKey.isHeld()).thenReturn(true);
+		assertNotNull("can be moved", overlay.render(g, 1048));
+
+		when(dragKey.isHeld()).thenReturn(false);
+		when(tracker.foughtWithin(25)).thenReturn(true);
+		when(config.hpShowWhen()).thenReturn(ShowWhen.LOW);
+		assertNull("own rule still applies", overlay(BarType.HITPOINTS).render(g, 1064));
+	}
+
+	@Test
 	public void hidesWhileBanking()
 	{
 		when(config.hideWhileBanking()).thenReturn(true);

@@ -27,6 +27,30 @@ public interface BarwrightConfig extends Config
 {
 	String GROUP = "barwright";
 
+	@ConfigItem(
+		keyName = "combatOnly",
+		name = "Only show in combat",
+		description = "Hide the bars unless you are fighting. Each bar's own 'Show when' still applies. Hold Alt to see them all.",
+		position = -2
+	)
+	default boolean combatOnly()
+	{
+		return false;
+	}
+
+	@Range(min = 1, max = 300)
+	@Units(Units.SECONDS)
+	@ConfigItem(
+		keyName = "combatTimeout",
+		name = "Hide after combat",
+		description = "How long the bars stay after the last hit you deal or take. Below about 5 seconds they can blink between slow attacks.",
+		position = -1
+	)
+	default int combatTimeout()
+	{
+		return 10;
+	}
+
 	@ConfigSection(
 		name = "Look",
 		description = "Theme, font and colours shared by every bar.",

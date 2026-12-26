@@ -46,6 +46,8 @@ class Appearance
 	final boolean animations;
 	final Arrangement arrangement;
 	final int spacing;
+	final boolean combatOnly;
+	final int combatTimeout;
 	final boolean hideWhileBanking;
 	final int hideDelay;
 
@@ -92,6 +94,8 @@ class Appearance
 		animations = config.animations();
 		arrangement = config.arrangement();
 		spacing = config.spacing();
+		combatOnly = config.combatOnly();
+		combatTimeout = config.combatTimeout();
 		hideWhileBanking = config.hideWhileBanking();
 		hideDelay = config.hideDelay();
 

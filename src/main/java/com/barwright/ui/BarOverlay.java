@@ -113,7 +113,9 @@ public class BarOverlay extends Overlay
 
 		boolean visible = visibility.visible(
 			Visibility.needed(bar.settings.getShowWhen(), vital, low), now, look.hideDelay);
-		if (!dragKey.isHeld() && (!visible || look.hideWhileBanking && isBankOpen()))
+		if (!dragKey.isHeld() && (!visible
+			|| look.combatOnly && !tracker.foughtWithin(look.combatTimeout)
+			|| look.hideWhileBanking && isBankOpen()))
 		{
 			return null;
 		}

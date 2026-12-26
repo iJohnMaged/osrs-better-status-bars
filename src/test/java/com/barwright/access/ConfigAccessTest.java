@@ -70,7 +70,8 @@ public class ConfigAccessTest
 			assertEquals("key matches method", method.getName(), item.keyName());
 			assertTrue(item.keyName(), keys.add(item.keyName()));
 			assertTrue(item.keyName(), positions.add(item.position()));
-			assertFalse(item.keyName(), item.section().isEmpty());
+			// Sections start at 1, so these sit above them all
+			assertEquals(item.keyName(), item.section().isEmpty(), item.position() < 1);
 			assertTrue(item.keyName(), item.description().endsWith("."));
 			if (method.getReturnType() == int.class)
 			{

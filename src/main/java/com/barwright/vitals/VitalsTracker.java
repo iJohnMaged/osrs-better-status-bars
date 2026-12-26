@@ -109,6 +109,8 @@ public class VitalsTracker
 	private int lastHitpoints = -1;
 	private int lastSpecial = -1;
 	private int ticksSinceHurt = HURT_TICKS;
+	private boolean fought;
+	private long lastHitNanos;
 	private long tickNanos;
 
 	@Inject
@@ -146,6 +148,7 @@ public class VitalsTracker
 		lastHitpoints = -1;
 		lastSpecial = -1;
 		ticksSinceHurt = HURT_TICKS;
+		fought = false;
 		flicked = false;
 		allOffCycle = -1;
 		inventoryChanged = false;
@@ -235,6 +238,12 @@ public class VitalsTracker
 		return clock.timeAt(points, drainEffect, nanoTime.getAsLong());
 	}
 
+	/** Whether the player dealt or took a hit, blocked ones included, in the last seconds. */
+	public boolean foughtWithin(int seconds)
+	{
+		return fought && nanoTime.getAsLong() - lastHitNanos < TimeUnit.SECONDS.toNanos(seconds);
+	}
+
 	/** Prayers that are on, in prayer book order. Never null; unmodifiable. */
 	public List<Prayer> activePrayers()
 	{
@@ -297,8 +306,17 @@ public class VitalsTracker
 	@Subscribe
 	public void onHitsplatApplied(HitsplatApplied event)
 	{
-		if (event.getActor() == client.getLocalPlayer() && event.getHitsplat().getAmount() > 0
-			&& !HARMLESS_HITSPLATS.contains(event.getHitsplat().getHitsplatType()))
+		int hitsplat = event.getHitsplat().getHitsplatType();
+		boolean onPlayer = event.getActor() == client.getLocalPlayer();
+		boolean harmless = HARMLESS_HITSPLATS.contains(hitsplat);
+		// Poison goes on long after a fight
+		if (!harmless && hitsplat != HitsplatID.POISON && hitsplat != HitsplatID.VENOM
+			&& (onPlayer || event.getHitsplat().isMine()))
+		{
+			fought = true;
+			lastHitNanos = nanoTime.getAsLong();
+		}
+		if (onPlayer && !harmless && event.getHitsplat().getAmount() > 0)
 		{
 			// Hitsplats come before the tick event, which counts one
 			ticksSinceHurt = -1;

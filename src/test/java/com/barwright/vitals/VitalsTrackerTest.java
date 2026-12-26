@@ -156,6 +156,7 @@ public class VitalsTrackerTest
 		Hitsplat hitsplat = mock(Hitsplat.class);
 		when(hitsplat.getHitsplatType()).thenReturn(type);
 		when(hitsplat.getAmount()).thenReturn(amount);
+		when(hitsplat.isMine()).thenCallRealMethod();
 		HitsplatApplied event = new HitsplatApplied();
 		event.setActor(actor);
 		event.setHitsplat(hitsplat);
@@ -181,6 +182,33 @@ public class VitalsTrackerTest
 		assertTrue(tracker.get(BarType.HITPOINTS).isActive());
 		tick();
 		assertFalse(tracker.get(BarType.HITPOINTS).isActive());
+	}
+
+	@Test
+	public void combatLastsFromTheLastHitDealtOrTaken()
+	{
+		Player me = mock(Player.class);
+		Player other = mock(Player.class);
+		when(game.client.getLocalPlayer()).thenReturn(me);
+		assertFalse("nothing yet", tracker.foughtWithin(300));
+		hit(other, HitsplatID.DAMAGE_OTHER, 20);
+		hit(other, HitsplatID.POISON, 6);
+		hit(me, HitsplatID.POISON, 6);
+		hit(me, HitsplatID.VENOM, 6);
+		hit(me, HitsplatID.HEAL, 6);
+		assertFalse("not a fight of ours", tracker.foughtWithin(300));
+
+		hit(me, HitsplatID.BLOCK_ME, 0);
+		now += 9_999_000_000L;
+		assertTrue("a block counts", tracker.foughtWithin(10));
+		now += 1_000_000L;
+		assertFalse(tracker.foughtWithin(10));
+		assertTrue(tracker.foughtWithin(11));
+
+		hit(other, HitsplatID.BLOCK_ME, 0);
+		assertTrue("our own miss counts", tracker.foughtWithin(1));
+		login();
+		assertFalse("forgotten on login", tracker.foughtWithin(300));
 	}
 
 	@Test

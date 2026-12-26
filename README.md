@@ -33,6 +33,7 @@ off **Hide while banking** to use the preview there too.
 
 ## Also
 
+- Show the bars only in combat, and pick how long they stay afterwards.
 - Show a bar always, or only when it is not full, in use or low.
 - A warning glow when a bar, or the prayer time, runs low.
 - Colours for poison, venom, disease and stamina.
