@@ -4,18 +4,47 @@ Status bars for hitpoints, prayer, run energy and special attack that you can pu
 in 50 themes. The prayer bar shows how long your prayer will last, and hovering food or a
 potion shows what it would do before you use it.
 
-## Moving and resizing
+![Hitpoints, prayer, run energy and special attack bars in nine of the themes](docs/bars.png)
 
-- Hold **Alt** and drag a bar to move it. Alt and right-click puts it back.
-- Hold **Alt** and drag an edge to resize it, or type a length and thickness in the settings.
-  RuneLite cannot resize very thin bars by dragging, so use the settings for those.
-- Each bar can be horizontal or vertical and fill from either end or from the centre.
+The pictures here are drawn by the plugin itself, outside the game. In game each bar also has its
+icon beside the number.
+
+## Positioning the bars
+
+The bars start stacked together on the screen. To put them where you want:
+
+1. Hold **Alt**. Every bar that is turned on shows up, even one that is hidden right now.
+2. Still holding **Alt**, drag a bar with the left mouse button to its new place.
+3. Let go. RuneLite remembers the position.
+
+| To | Do this |
+| --- | --- |
+| Move a bar | Hold **Alt** and drag it |
+| Resize a bar | Hold **Alt** and drag one of its edges |
+| Put a bar back where it started | Hold **Alt** and right-click it |
+| Set an exact size | Type a **Length** and **Thickness** in the bar's settings |
+| Turn a bar upright, or change where it fills from | Change **Orientation** in the bar's settings |
+
+Alt is RuneLite's own key for moving overlays. If you changed **Drag hotkey** in RuneLite's
+settings, use that key instead. Very thin bars cannot be resized by dragging, so type their size in
+the settings.
+
+![Three layouts: upright bars around your character, bars under each other, thin bars without numbers](docs/layouts.png)
 
 ## Themes
 
 Open the Better Status Bars side panel to see every theme and click one to use it, for all bars or
 for a single one. Fill, frame, shape, font and colours can each be changed on top of a theme.
 **Copy setup** and **Paste setup** share your settings as a line of text.
+
+<details>
+<summary>See all 50 themes</summary>
+
+![Themes, part 1](docs/themes-1.png)
+![Themes, part 2](docs/themes-2.png)
+![Themes, part 3](docs/themes-3.png)
+
+</details>
 
 ## Prayer time left
 
@@ -25,6 +54,8 @@ estimate, marked with `~`, and is accurate to about a second once the next point
 monsters or other players cannot be predicted.
 
 ## Food and potion preview
+
+![The bars before and while hovering a shark and a prayer potion](docs/preview.png)
 
 Hover an item in your inventory. The bars mark what you would gain or
 lose, and the prayer time shows what it would become. Food that
