@@ -56,29 +56,48 @@ public class BarPlacementTest
 	@Test
 	public void startingLayoutsFitFixedModeWithoutOverlap()
 	{
-		Map<BarType, Dimension> flat = new EnumMap<>(BarType.class);
-		Map<BarType, Dimension> tall = new EnumMap<>(BarType.class);
+		Map<BarType, BarPlacement.Slot> flat = new EnumMap<>(BarType.class);
+		Map<BarType, BarPlacement.Slot> tall = new EnumMap<>(BarType.class);
 		for (BarType type : BarType.values())
 		{
-			flat.put(type, new Dimension(200, 20));
-			tall.put(type, new Dimension(20, 100));
+			flat.put(type, slot(200, 20));
+			tall.put(type, slot(20, 100));
 		}
 		check(Arrangement.STACKED, flat);
 		check(Arrangement.SIDE_BY_SIDE, tall);
 		check(Arrangement.AROUND_CHARACTER, tall);
 	}
 
-	private static void check(Arrangement arrangement, Map<BarType, Dimension> sizes)
+	private static BarPlacement.Slot slot(int width, int height)
+	{
+		return new BarPlacement.Slot(new Dimension(width, height), new Rectangle(0, 0, width, height));
+	}
+
+	@Test
+	public void stackedBarsLineUpWhateverIsBesideThem()
+	{
+		placement.placeBars();
+		assertEquals(barLeft(hp), barLeft(prayer));
+		assertTrue("prayer time makes its overlay wider", store.get().bar(BarType.PRAYER).layout.size.width
+			> store.get().bar(BarType.HITPOINTS).layout.size.width);
+	}
+
+	private int barLeft(BarOverlay overlay)
+	{
+		return overlay.getBounds().x + store.get().bar(overlay.getType()).layout.bar.x;
+	}
+
+	private static void check(Arrangement arrangement, Map<BarType, BarPlacement.Slot> sizes)
 	{
 		Map<BarType, Point> places = BarPlacement.arrange(arrangement, sizes, 6, FIXED_MODE);
 		assertEquals(sizes.keySet(), places.keySet());
 		for (BarType a : places.keySet())
 		{
-			Rectangle ra = new Rectangle(places.get(a), sizes.get(a));
+			Rectangle ra = new Rectangle(places.get(a), sizes.get(a).size);
 			assertTrue(arrangement + " " + ra, FIXED_MODE.contains(ra));
 			for (BarType b : places.keySet())
 			{
-				assertFalse(a != b && ra.intersects(new Rectangle(places.get(b), sizes.get(b))));
+				assertFalse(a != b && ra.intersects(new Rectangle(places.get(b), sizes.get(b).size)));
 			}
 		}
 	}

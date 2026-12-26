@@ -12,6 +12,7 @@ import java.util.List;
 import java.util.Map;
 import javax.inject.Inject;
 import javax.inject.Singleton;
+import lombok.RequiredArgsConstructor;
 import net.runelite.api.Client;
 import net.runelite.client.config.ConfigManager;
 import net.runelite.client.config.RuneLiteConfig;
@@ -60,16 +61,16 @@ public class BarPlacement
 
 		Appearance look = store.get();
 		// Bars that were dragged away keep their place, so the others do not jump
-		Map<BarType, Dimension> sizes = new EnumMap<>(BarType.class);
+		Map<BarType, Slot> slots = new EnumMap<>(BarType.class);
 		for (BarType type : BarType.values())
 		{
 			Appearance.Bar bar = look.bar(type);
 			if (bar.settings.isShow())
 			{
-				sizes.put(type, bar.layout.size);
+				slots.put(type, new Slot(bar.layout.size, bar.layout.bar));
 			}
 		}
-		Map<BarType, Point> places = arrange(look.arrangement, sizes, look.spacing, gameArea());
+		Map<BarType, Point> places = arrange(look.arrangement, slots, look.spacing, gameArea());
 		for (BarOverlay bar : bars)
 		{
 			Point place = places.get(bar.getType());
@@ -80,31 +81,41 @@ public class BarPlacement
 		}
 	}
 
-	static Map<BarType, Point> arrange(Arrangement arrangement, Map<BarType, Dimension> sizes, int gap, Rectangle area)
+	/** A bar's overlay, and the bar itself within it: icons and outside text do not count for lining up. */
+	@RequiredArgsConstructor
+	static class Slot
+	{
+		final Dimension size;
+		final Rectangle bar;
+	}
+
+	static Map<BarType, Point> arrange(Arrangement arrangement, Map<BarType, Slot> slots, int gap, Rectangle area)
 	{
 		Map<BarType, Point> places = new EnumMap<>(BarType.class);
 		int centreX = area.x + area.width / 2;
 		if (arrangement == Arrangement.STACKED)
 		{
 			int y = belowCharacter(area);
-			for (Map.Entry<BarType, Dimension> e : sizes.entrySet())
+			for (Map.Entry<BarType, Slot> e : slots.entrySet())
 			{
-				places.put(e.getKey(), new Point(centreX - e.getValue().width / 2, y));
-				y += e.getValue().height + gap;
+				places.put(e.getKey(), new Point(centreX - (int) e.getValue().bar.getCenterX(), y));
+				y += e.getValue().size.height + gap;
 			}
 		}
 		else if (arrangement == Arrangement.SIDE_BY_SIDE)
 		{
 			int total = -gap;
-			for (Dimension size : sizes.values())
+			int barTop = 0;
+			for (Slot slot : slots.values())
 			{
-				total += size.width + gap;
+				total += slot.size.width + gap;
+				barTop = Math.max(barTop, slot.bar.y);
 			}
 			int x = centreX - total / 2;
-			for (Map.Entry<BarType, Dimension> e : sizes.entrySet())
+			for (Map.Entry<BarType, Slot> e : slots.entrySet())
 			{
-				places.put(e.getKey(), new Point(x, belowCharacter(area)));
-				x += e.getValue().width + gap;
+				places.put(e.getKey(), new Point(x, belowCharacter(area) + barTop - e.getValue().bar.y));
+				x += e.getValue().size.width + gap;
 			}
 		}
 		else
@@ -114,10 +125,10 @@ public class BarPlacement
 			int left = centreX - clearance;
 			int right = centreX + clearance;
 			boolean onLeft = true;
-			for (Map.Entry<BarType, Dimension> e : sizes.entrySet())
+			for (Map.Entry<BarType, Slot> e : slots.entrySet())
 			{
-				Dimension size = e.getValue();
-				int y = area.y + area.height / 2 - size.height / 2;
+				Dimension size = e.getValue().size;
+				int y = area.y + area.height / 2 - (int) e.getValue().bar.getCenterY();
 				if (onLeft)
 				{
 					left -= size.width;
