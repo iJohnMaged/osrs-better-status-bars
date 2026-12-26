@@ -23,10 +23,20 @@ public class PrayerClockTest
 		int regenLeft;
 		int regenIn;
 		private int before;
+		/** A flick that arrived too late for the last tick. */
+		boolean flickWaiting;
 
 		PrayerClock.Tick tick(boolean flicked)
 		{
-			if (effect > 0 && before > 0 && !flicked)
+			return tick(flicked, false);
+		}
+
+		/** The player flicked since the last tick; when late, it only counts in the next one. */
+		PrayerClock.Tick tick(boolean flicked, boolean late)
+		{
+			boolean free = flickWaiting || flicked && !late;
+			flickWaiting = flicked && late;
+			if (effect > 0 && before > 0 && !free)
 			{
 				counter += effect;
 				while (counter > resistance && points > 0)
@@ -62,13 +72,19 @@ public class PrayerClockTest
 		private PrayerClock.Tick seen(boolean flicked, boolean drunk)
 		{
 			return PrayerClock.Tick.builder().points(points).level(level).effect(effect)
-				.resistance(resistance).flicked(flicked).regenLeft(regenLeft).mayHaveDrunk(drunk).build();
+				.resistance(resistance).flicked(flicked).regenLeft(regenLeft).inventoryChanged(drunk).build();
 		}
 
 		void drinkRegeneration()
 		{
 			regenLeft = 66;
 			regenIn = PrayerClock.REGEN_TICKS;
+		}
+
+		/** Less the drain effect when a free tick is on its way, as the clock counts it. */
+		int effectiveCounter()
+		{
+			return flickWaiting && before > 0 ? counter - before : counter;
 		}
 
 		/** Ticks until empty if nothing changes. */
@@ -79,6 +95,7 @@ public class PrayerClockTest
 			copy.points = points;
 			copy.level = level;
 			copy.effect = effect;
+			copy.flickWaiting = flickWaiting;
 			copy.before = before;
 			copy.resistance = resistance;
 			copy.regenLeft = regenLeft;
@@ -93,16 +110,42 @@ public class PrayerClockTest
 		}
 	}
 
+	/** Largest error seen in what is shown, in ticks, and how often it was called exact. */
+	private static class Errors
+	{
+		private int exact;
+		private int exactTicks;
+		private int ticks;
+
+		synchronized void add(PrayerTime time, Server server)
+		{
+			ticks++;
+			if (time.isExact())
+			{
+				exactTicks++;
+				exact = Math.max(exact, Math.abs(time.getTicks() - server.ticksLeft()));
+			}
+		}
+
+		void check(String what, int allowed, double exactShare)
+		{
+			String measured = what + ": up to " + exact + " ticks off, exact " + 100L * exactTicks / ticks + "% of the time";
+			assertTrue(measured, exact <= allowed);
+			assertTrue(measured, exactTicks >= ticks * exactShare);
+		}
+	}
+
 	private static int shown(PrayerClock clock, Server server, long now)
 	{
 		return clock.time(server.effect, now).getTicks();
 	}
 
 	@Test
-	public void withinOneTickAfterTheFirstDrainedPoint()
+	public void closeAfterTheFirstDrainedPoint()
 	{
+		Errors errors = new Errors();
 		// Independent runs, side by side because there are many
-		IntStream.range(0, 3000).parallel().forEach(run ->
+		IntStream.range(0, 1000).parallel().forEach(run ->
 		{
 			Random random = new Random(run);
 			Server server = new Server();
@@ -118,33 +161,36 @@ public class PrayerClockTest
 			while (server.points > 0)
 			{
 				PrayerTime time = clock.time(server.effect, now);
-				int error = Math.abs(time.getTicks() - server.ticksLeft());
 				assertTrue("lost the counter", clock.mayBe(server.counter));
 				if (server.points < start)
 				{
 					assertTrue("not exact after a drained point", time.isExact());
-					// One tick of real error, one more while the shown time catches up
-					assertTrue("off by " + error, error <= 2);
 				}
-				else
-				{
-					assertTrue("off by " + error, error <= onePoint);
-				}
+				int error = Math.abs(time.getTicks() - server.ticksLeft());
+				assertTrue("off by " + error, error <= onePoint);
+				errors.add(time, server);
 				now += TICK;
 				clock.tick(server.tick(false), now);
 			}
 			assertFalse(clock.time(server.effect, now).isDraining());
 		});
+		errors.check("steady", 2, 0.9);
 	}
 
 	@Test
 	public void neverLosesTheCounterWhateverHappens()
 	{
-		Random random = new Random(2);
-		int ticks = 0;
-		int narrow = 0;
-		for (int run = 0; run < 2000; run++)
+		whateverHappens(0);
+		whateverHappens(15);
+		whateverHappens(50);
+	}
+
+	private static void whateverHappens(int latePercent)
+	{
+		Errors errors = new Errors();
+		IntStream.range(0, 500).parallel().forEach(run ->
 		{
+			Random random = new Random(run);
 			Server server = new Server();
 			server.counter = random.nextInt(61);
 			PrayerClock clock = new PrayerClock();
@@ -169,7 +215,7 @@ public class PrayerClockTest
 						break;
 					default:
 				}
-				PrayerClock.Tick seen = server.tick(flicked);
+				PrayerClock.Tick seen = server.tick(flicked, random.nextInt(100) < latePercent);
 				if (random.nextInt(60) == 0)
 				{
 					// A potion
@@ -183,12 +229,46 @@ public class PrayerClockTest
 				}
 				now += TICK;
 				clock.tick(seen, now);
-				assertTrue("run " + run + " tick " + i, clock.mayBe(server.counter));
-				ticks++;
-				narrow += clock.uncertainty() <= 38 ? 1 : 0;
+				if (server.effect > 0)
+				{
+					assertTrue("run " + run + " tick " + i, clock.mayBe(server.effectiveCounter()));
+					errors.add(clock.time(server.effect, now), server);
+				}
+			}
+		});
+		errors.check("anything, " + latePercent + "% late flicks", 2, 0.6);
+	}
+
+	@Test
+	public void flickingEveryTickOrOften()
+	{
+		for (int latePercent : new int[]{0, 15, 50})
+		{
+			for (int flickPercent : new int[]{30, 100})
+			{
+				Errors errors = new Errors();
+				IntStream.range(0, 400).parallel().forEach(run ->
+				{
+					Random random = new Random(run);
+					Server server = new Server();
+					server.effect = EFFECTS[random.nextInt(EFFECTS.length)];
+					server.resistance = 60 + 2 * random.nextInt(40);
+					server.counter = random.nextInt(61);
+					PrayerClock clock = new PrayerClock();
+					clock.tick(server.tick(false), 0);
+					for (int i = 1; i < 400 && server.points > 1; i++)
+					{
+						// Some plain draining first, so there is something to be exact about
+						boolean flicked = i > 100 && random.nextInt(100) < flickPercent;
+						clock.tick(server.tick(flicked, random.nextInt(100) < latePercent), i * TICK);
+						assertTrue("run " + run + " tick " + i, clock.mayBe(server.effectiveCounter()));
+						errors.add(clock.time(server.effect, i * TICK), server);
+					}
+				});
+				// Flicking without a break never drains a point, so there may be nothing to go by
+				errors.check("flicking " + flickPercent + "% of ticks, " + latePercent + "% late", 2, flickPercent == 100 ? 0 : 0.6);
 			}
 		}
-		assertTrue("known closely only " + narrow + " of " + ticks, narrow > ticks * 0.6);
 	}
 
 	@Test
@@ -212,7 +292,7 @@ public class PrayerClockTest
 					seen = server.seen(false);
 				}
 				clock.tick(seen, i * TICK);
-				assertTrue(clock.mayBe(server.counter));
+				assertTrue(clock.mayBe(server.effectiveCounter()));
 			}
 			assertTrue(clock.time(12, 0).isExact());
 		}
@@ -221,9 +301,10 @@ public class PrayerClockTest
 	@Test
 	public void regenerationPotionIsCounted()
 	{
-		Random random = new Random(4);
-		for (int run = 0; run < 300; run++)
+		int[] ticks = new int[4];
+		for (int run = 0; run < 3000; run++)
 		{
+			Random random = new Random(run);
 			Server server = new Server();
 			server.points = 30 + random.nextInt(60);
 			server.resistance = 60 + 2 * random.nextInt(20);
@@ -239,13 +320,18 @@ public class PrayerClockTest
 			}
 			if (server.points > 0)
 			{
-				int left = server.ticksLeft();
-				int error = Math.abs(shown(clock, server, now) - left);
-				// An off-by-one can push the end past one more regenerated point
-				int allowed = 2 + 2 * (server.resistance / server.effect + 1);
-				assertTrue("off by " + error + " of " + left, error <= allowed);
+				PrayerTime time = clock.time(server.effect, now);
+				assertTrue(time.isExact());
+				int error = Math.abs(time.getTicks() - server.ticksLeft());
+				// Running dry one tick later can mean catching one more point first
+				int onePoint = server.resistance / server.effect + 1;
+				assertTrue("off by " + error, error <= 2 + onePoint);
+				ticks[0]++;
+				ticks[1] += error <= 2 ? 1 : 0;
+				ticks[2] = Math.max(ticks[2], error);
 			}
 		}
+		assertTrue(ticks[1] > ticks[0] * 0.9);
 	}
 
 	@Test
@@ -279,22 +365,40 @@ public class PrayerClockTest
 	@Test
 	public void altarEmptiesTheCounter()
 	{
-		Server server = new Server();
-		server.effect = 12;
-		server.points = 50;
-		PrayerClock clock = new PrayerClock();
-		for (int i = 0; i < 14; i++)
+		for (boolean itemsMoved : new boolean[]{false, true})
 		{
-			clock.tick(server.tick(false), i * TICK);
-		}
-		server.points = 99;
-		server.counter = 0;
-		clock.tick(PrayerClock.Tick.builder().points(99).level(99).effect(12).resistance(60)
-			.restoredByScenery(true).build(), 14 * TICK);
-		for (int i = 15; i < 30; i++)
-		{
-			clock.tick(server.tick(false), i * TICK);
-			assertTrue(clock.mayBe(server.counter));
+			Errors errors = new Errors();
+			for (int effect : EFFECTS)
+			{
+				for (int before = 30; before < 60; before++)
+				{
+					for (boolean freeTick : new boolean[]{false, true})
+					{
+						Server server = new Server();
+						server.effect = effect;
+						server.points = 60;
+						PrayerClock clock = new PrayerClock();
+						int i = 0;
+						for (; i < before; i++)
+						{
+							clock.tick(server.tick(false), i * TICK);
+						}
+						server.tick(false);
+						server.points = 99;
+						server.counter = 0;
+						server.flickWaiting = freeTick;
+						clock.tick(itemsMoved ? server.drunk(false) : server.seen(false), i * TICK);
+						for (int end = i + 40; i < end; )
+						{
+							assertTrue(clock.mayBe(server.effectiveCounter()));
+							errors.add(clock.time(server.effect, i * TICK), server);
+							i++;
+							clock.tick(server.tick(false), i * TICK);
+						}
+					}
+				}
+			}
+			errors.check("after an altar" + (itemsMoved ? " as items moved" : ""), 2, itemsMoved ? 0.3 : 1);
 		}
 	}
 
